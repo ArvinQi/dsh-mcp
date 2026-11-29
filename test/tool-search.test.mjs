@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { rankTools, scoreTool, tokenizeQuery } from "../lib/tool-search.js";
+import { createQueryGuard, matchTool, rankMatches, rankTools, scoreTool, tokenizeQuery } from "../lib/tool-search.js";
 
 /** A small pool shaped like the Host's tool snapshot. */
 const POOL = [
@@ -85,4 +85,85 @@ test("rankTools honours the limit and keeps pool order on ties", () => {
 
 test("rankTools returns nothing when no token matches", () => {
 	assert.deepEqual(rankTools(POOL, "nonexistent-phrase", { serverOf }), []);
+});
+
+/**
+ * Issue #29: a query with no matching tool used to return unrelated tools
+ * labelled "hot-enabled, callable next request", so the model kept searching
+ * instead of concluding the tool does not exist. Confidence is now decided by
+ * how much of the query a tool covers, not by any single shared word.
+ */
+test("a generic word in a tool name does not make a three-word query confident", () => {
+	const pool = [
+		{ name: "mcp__iquality-mcp__feedback-list", description: "按条件分页查询反馈列表" },
+		{ name: "mcp__bat-mcp__alert-list", description: "查询告警列表，支持时间范围与告警等级" },
+	];
+	const { strong, weak } = rankMatches(pool, "ssh list servers");
+	assert.deepEqual(strong, [], "nothing matches ssh, so nothing may be hot-enabled");
+	assert.ok(weak.length > 0, "the partial matches are still offered as leads");
+	// rankTools keeps its single-list shape but prefers confident hits.
+	assert.ok(rankTools(pool, "ssh list servers").length > 0);
+});
+
+test("a complete match is confident, even on one word", () => {
+	const pool = [{ name: "mcp__notes-mcp__list_notes", description: "List your notes" }];
+	const { strong, weak } = rankMatches(pool, "list");
+	assert.deepEqual(strong.map((tool) => tool.name), ["mcp__notes-mcp__list_notes"]);
+	assert.deepEqual(weak, []);
+});
+
+test("Chinese alias coverage makes a query confident", () => {
+	const pool = [{ name: "mcp__feishu-mcp__fetch-doc", description: "Read a document" }];
+	const options = { serverOf, aliasesOf: () => ["飞书", "文档"] };
+	const { strong, weak } = rankMatches(pool, "飞书文档", options);
+	assert.deepEqual(strong.map((tool) => tool.name), ["mcp__feishu-mcp__fetch-doc"]);
+	assert.deepEqual(weak, []);
+});
+
+test("rankMatches keeps confident hits ahead of weak ones", () => {
+	const pool = [
+		{ name: "mcp__notes-mcp__list_notes", description: "List your notes" },
+		{ name: "mcp__other-mcp__list_things", description: "List things" },
+	];
+	const { strong, weak } = rankMatches(pool, "list notes");
+	assert.deepEqual(strong.map((tool) => tool.name), ["mcp__notes-mcp__list_notes"]);
+	assert.deepEqual(weak.map((tool) => tool.name), ["mcp__other-mcp__list_things"]);
+	assert.deepEqual(rankTools(pool, "list notes").map((tool) => tool.name), ["mcp__notes-mcp__list_notes"]);
+});
+
+/**
+ * Issue #29's loop survived a better answer: a model sure the tool exists
+ * retries the same words. The guard turns the second identical search into a
+ * terminal answer, and expires so a legitimate repeat still works later.
+ */
+test("the same query is answered once, then short-circuited within the TTL", () => {
+	const guard = createQueryGuard({ ttlMs: 60_000 });
+	const t0 = 1_000;
+	assert.equal(guard.repeat("ssh list servers", t0), false, "first search is answered");
+	assert.equal(guard.repeat("ssh list servers", t0 + 5_000), true, "the retry is short-circuited");
+	// The retry refreshed the timestamp, so expiry counts from that retry.
+	assert.equal(guard.repeat("ssh list servers", t0 + 66_000), false, "a repeat after the TTL is answered again");
+});
+
+test("a different query and a blank query are not short-circuited", () => {
+	const guard = createQueryGuard({ ttlMs: 60_000 });
+	const t0 = 5_000;
+	guard.repeat("list notes", t0);
+	assert.equal(guard.repeat("list pipelines", t0 + 1_000), false);
+	assert.equal(guard.repeat("", t0 + 1_000), false, "a blank key never trips the guard");
+});
+
+test("the guard is bounded", () => {
+	const guard = createQueryGuard({ ttlMs: 60_000, limit: 2 });
+	guard.repeat("a", 1_000);
+	guard.repeat("b", 1_001);
+	guard.repeat("c", 1_002);
+	assert.ok(guard.size() <= 2);
+});
+
+test("the mcp prefix never counts towards coverage (issue #29)", () => {
+	assert.deepEqual(tokenizeQuery("mcp ssh list"), ["ssh", "list"], "the namespace prefix is dropped");
+	const pool = [{ name: "mcp__iquality-mcp__feedback-list", description: "按条件分页查询反馈列表" }];
+	const { strong } = rankMatches(pool, "mcp ssh list");
+	assert.deepEqual(strong, [], "`mcp` + `list` must not pass for an ssh query");
 });

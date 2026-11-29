@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [Unreleased]
+
+### Fixed
+
+- **`mcp_tool_search` treated "one of the query's words appears in a description" as a hit, so the model kept re-searching (issue #29)**: a match was any `score > 0`, and words like `list` / `get` / `search` appear in almost every tool's schema description, so searching for a tool that **does not exist** still returned five unrelated tools, labelled "Matching MCP tools (hot-enabled, callable in the next request)". Believing the tool was at hand but unable to call it, the model re-searched with new wording — exactly the pattern in #29's screenshot.
+  - **Confidence is now query coverage**: a short query must cover roughly two thirds of its tokens (same ratio for long ones), and an alias hit still counts because aliases are operator-curated equivalents. Anything below that is a **similar result**, capped at three entries, never added to the hot set, and therefore not callable.
+  - **A match-less search now answers terminally**: it names the **mounted servers** (names and count) and states that a target missing from that list is not mounted or has been switched off, so re-searching the same words cannot change the result.
+  - **Same-query guard**: an identical normalized query within three minutes is answered with a terminal reply (no repeated list), so even a model that insists on retrying stops; after three minutes the normal answer returns.
+  - Adds `matchTool()` / `rankMatches()` / `createQueryGuard()` in `lib/tool-search.js`; `scoreTool()` / `rankTools()` keep their signatures; `test/tool-search.test.mjs` gains seven regressions (generic word is not confident, single-word full match, Chinese alias coverage, confident ahead of similar, guard hit/exemption/capacity).
+
 ## [1.16.0] - 2026-11-27
 
 - **Supported DSH**: **`0.2.2-rc.3`** (developed and verified on `0.2.2-rc.5`)

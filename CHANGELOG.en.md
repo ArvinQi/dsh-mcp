@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [Unreleased]
+
+### Fixed
+
+- **A tool registered before the plugin was enabled stayed visible in `search` mode (issue #30)**: the admission condition was only attached at registration time, so `mcp__*` registrations that already existed when the plugin was enabled in a running core never received one and stayed unconditionally visible; switching to `full` and back to `search` could not correct it either.
+  - The gate now records the `mcp__*` names present at installation and wraps the host's `tools.resolve()`: the `view()` it returns is filtered per step, and a name on that list that `shouldAdmitTool()` rejects is dropped from the step's set — while the definition stays registered so search can still find it.
+  - Uninstalling restores both `register` and `resolve` (each only if it is still this plugin's wrapper, so a later wrapper is never torn off).
+  - `test/tool-admission.test.mjs` gains four regressions: a pre-gate tool hidden in search but still registered, visible once hot or in full mode, later registrations still using `when`, and unconditional visibility restored after disposal.
+
 ## [1.16.1] - 2026-12-08
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

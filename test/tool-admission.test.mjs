@@ -152,3 +152,79 @@ test("the disposer restores register without clobbering a later wrapper", () => 
 	disposable();
 	assert.equal(tools.register, later, "restoring must not delete someone else's wrapper");
 });
+
+/**
+ * The real core (`@deepseek-ai/dsh-tools` 0.2.2) returns
+ * `{ dispose, view(scope) }` from `resolve`; the model-facing list is whatever
+ * `view()` yields. Issue #30 lives exactly there: a tool registered *before*
+ * the gate carries no `when`, so search mode could never hide it.
+ */
+function makeCoreLikeRegistry(initial = []) {
+	const registrations = new Map();
+	for (const name of initial) registrations.set(name, { definition: { name }, when: undefined });
+	const tools = {
+		schemas() {
+			return [...registrations.keys()].map((name) => ({ name }));
+		},
+		register(definition, options = {}) {
+			registrations.set(definition.name, { definition, when: options.when });
+			return () => registrations.delete(definition.name);
+		},
+		async resolve(context) {
+			const view = new Map();
+			for (const [name, registration] of registrations) {
+				if (registration.when === undefined || await registration.when(context)) view.set(name, registration.definition);
+			}
+			return Object.freeze({ dispose() {}, view: () => new Map(view) });
+		}
+	};
+	return { tools, registrations };
+}
+
+test("a tool registered before the gate is hidden in search mode but stays registered (issue #30)", async () => {
+	const { tools, registrations } = makeCoreLikeRegistry(["mcp__legacy__list"]);
+	const live = state();
+	installAdmissionGate(tools, (name) => shouldAdmitTool(name, live));
+
+	const selection = await tools.resolve({});
+	assert.deepEqual([...selection.view({}).keys()], [], "search mode admits nothing yet");
+	assert.ok(registrations.has("mcp__legacy__list"), "the definition must stay registered so search can still find it");
+});
+
+test("a pre-gate tool appears once it is hot, and in full mode (issue #30)", async () => {
+	const { tools } = makeCoreLikeRegistry(["mcp__legacy__list"]);
+	const live = state();
+	installAdmissionGate(tools, (name) => shouldAdmitTool(name, live));
+
+	const before = await tools.resolve({});
+	assert.deepEqual([...before.view({}).keys()], []);
+
+	live.hotTools.set("mcp__legacy__list", Date.now());
+	const after = await tools.resolve({});
+	assert.deepEqual([...after.view({}).keys()], ["mcp__legacy__list"]);
+
+	live.toolMode = "full";
+	const full = await tools.resolve({});
+	assert.deepEqual([...full.view({}).keys()], ["mcp__legacy__list"]);
+});
+
+test("a tool registered after the gate keeps using registration-time `when`", async () => {
+	const { tools } = makeCoreLikeRegistry();
+	const live = state();
+	installAdmissionGate(tools, (name) => shouldAdmitTool(name, live));
+	tools.register({ name: "mcp__later__list", output: { schema: {}, render: () => [] } });
+
+	const selection = await tools.resolve({});
+	assert.deepEqual([...selection.view({}).keys()], []);
+});
+
+test("the disposer restores resolve, so a pre-gate tool becomes unconditional again", async () => {
+	const { tools } = makeCoreLikeRegistry(["mcp__legacy__list"]);
+	const dispose = installAdmissionGate(tools, (name) => shouldAdmitTool(name, state()));
+	const hidden = await tools.resolve({});
+	assert.deepEqual([...hidden.view({}).keys()], []);
+
+	dispose();
+	const restored = await tools.resolve({});
+	assert.deepEqual([...restored.view({}).keys()], ["mcp__legacy__list"]);
+});

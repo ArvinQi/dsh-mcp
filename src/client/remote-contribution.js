@@ -491,9 +491,305 @@ const _deepseek_ai_dsh_mcp_manager_mcpManager_uiPrefsPatch_result$schema = z.uni
 }).readonly(),
 })])
 
+const _deepseek_ai_dsh_mcp_manager_mcpManager_health_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+  'total': z.number().readonly(),
+  'down': z.array(z.string()).readonly(),
+  'needsAuth': z.array(z.string()).readonly(),
+})
+
+const _mcpPresetSchema = z.object({
+  'id': z.string().readonly(),
+  'name': z.string().readonly(),
+  'servers': z.array(z.string()).readonly(),
+  'updatedAt': z.number().readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presets_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+  'presets': z.array(_mcpPresetSchema).readonly(),
+  'active': z.array(z.string()).readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_parameter_0$schema = z.object({
+  'name': z.string().readonly(),
+  'servers': z.array(z.string()).readonly().optional(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_result$schema = _deepseek_ai_dsh_mcp_manager_mcpManager_presets_result$schema
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_parameter_0$schema = z.object({
+  'id': z.string().readonly().optional(),
+  'name': z.string().readonly().optional(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_result$schema = z.union([z.object({
+  'ok': z.literal(true).readonly(),
+  'name': z.string().readonly(),
+  'servers': z.array(z.string()).readonly(),
+  'changed': z.number().readonly(),
+}), z.object({
+  'ok': z.literal(false).readonly(),
+  'error': z.object({
+  'code': z.union([z.literal("MCP_INVALID_SPEC")]).readonly(),
+  'message': z.string().readonly(),
+}).readonly(),
+})])
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_parameter_0$schema = z.object({
+  'id': z.string().readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_result$schema = _deepseek_ai_dsh_mcp_manager_mcpManager_presets_result$schema
+
+const _mcpToolStatsRowSchema = z.object({
+  'name': z.string().readonly(),
+  'calls': z.number().readonly(),
+  'errors': z.number().readonly(),
+  'failureRate': z.number().readonly(),
+  'avgMs': z.number().readonly(),
+  'lastMs': z.number().readonly(),
+  'lastAt': z.number().readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_stats_parameter_0$schema = z.object({
+  'top': z.number().readonly().optional(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_stats_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+  'tools': z.array(_mcpToolStatsRowSchema).readonly(),
+  'totalCalls': z.number().readonly(),
+  'toolCount': z.number().readonly(),
+  'recent': z.array(z.object({
+  'name': z.string().readonly(),
+  'ok': z.boolean().readonly(),
+  'ms': z.number().readonly(),
+  'at': z.number().readonly(),
+})).readonly(),
+  'servers': z.record(z.string(), z.object({
+  'calls': z.number().readonly(),
+  'errors': z.number().readonly(),
+  'tools': z.number().readonly(),
+})).readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_statsReset_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopes_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+  'scopes': z.array(z.object({
+  'sessionId': z.string().readonly(),
+  'servers': z.array(z.string()).readonly(),
+  'updatedAt': z.number().readonly(),
+})).readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_parameter_0$schema = z.object({
+  'sessionId': z.string().readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_result$schema = z.union([z.object({
+  'ok': z.literal(true).readonly(),
+}), z.object({
+  'ok': z.literal(false).readonly(),
+  'error': z.object({
+  'code': z.union([z.literal("MCP_INVALID_SPEC")]).readonly(),
+  'message': z.string().readonly(),
+}).readonly(),
+})])
+
 export const TYPERT_REMOTE = {
   package: 'dsh-mcp',
   descriptors: [
+    {
+      id: 'dsh-mcp#mcpManager/presets',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'presets',
+      invocation: { kind: 'direct' },
+      parameters: [
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerPresetsResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presets_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presets_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/presetSave',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'presetSave',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerPresetSaveRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerPresetsResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetSave_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/presetApply',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'presetApply',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerPresetApplyRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerPresetApplyResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetApply_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/presetDelete',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'presetDelete',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerPresetDeleteRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerPresetsResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_presetDelete_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/health',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'health',
+      invocation: { kind: 'direct' },
+      parameters: [
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerHealthResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_health_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_health_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/stats',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'stats',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerStatsRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_stats_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_stats_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerStatsResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_stats_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_stats_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/statsReset',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'statsReset',
+      invocation: { kind: 'direct' },
+      parameters: [
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerOkResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_statsReset_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_statsReset_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/sessionScopes',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'sessionScopes',
+      invocation: { kind: 'direct' },
+      parameters: [
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerSessionScopesResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopes_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopes_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/sessionScopeClear',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'sessionScopeClear',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerSessionScopeClearRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerSessionScopeClearResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
     {
       id: 'dsh-mcp#mcpManager/delete',
       service: 'dshMcpManager',

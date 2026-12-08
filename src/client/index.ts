@@ -26,7 +26,7 @@ import { isMcpPlacement } from './types.ts'
 import remoteContribution from './remote-contribution.js'
 import { McpSettingsSection, type McpManagerInjected } from './McpSettingsSection.tsx'
 import { McpPage } from './McpPage.tsx'
-import { McpIcon } from './McpIcon.tsx'
+import { McpIcon, hasHealthBadge, setHealthSnapshot } from './McpIcon.tsx'
 import { en, zh, type McpSettingsLocaleKey } from './locales.ts'
 import { createMcpManagerStore, draftToSubmission } from './mcp-store.ts'
 
@@ -111,6 +111,75 @@ interface McpManagerRemote {
     readonly pins?: readonly string[]
     readonly aliases?: Readonly<Record<string, readonly string[]>>
   }): Promise<McpRemoteResult<McpPrefsPatchOutcome>>
+  stats(request?: { readonly top?: number }): Promise<McpRemoteResult<McpToolStats>>
+  statsReset(): Promise<McpRemoteResult<{ readonly ok: boolean }>>
+  sessionScopes(): Promise<McpRemoteResult<{ readonly scopes: readonly McpSessionScope[] }>>
+  health(): Promise<McpRemoteResult<McpHealth>>
+  presets(): Promise<McpRemoteResult<McpPresetList>>
+  presetSave(request: { readonly name: string; readonly servers?: readonly string[] }): Promise<McpRemoteResult<McpPresetList & { readonly error?: { readonly message: string } }>>
+  presetApply(request: { readonly id?: string; readonly name?: string }): Promise<McpRemoteResult<McpPresetApplyOutcome>>
+  presetDelete(request: { readonly id: string }): Promise<McpRemoteResult<McpPresetList>>
+  sessionScopeClear(request: { readonly sessionId: string }): Promise<McpRemoteResult<{ readonly ok: boolean; readonly error?: { readonly message: string } }>>
+}
+
+/** One tool's usage totals (see lib/tool-stats.js). */
+export interface McpToolStatsRow {
+  readonly name: string
+  readonly calls: number
+  readonly errors: number
+  readonly failureRate: number
+  readonly avgMs: number
+  readonly lastMs: number
+  readonly lastAt: number
+}
+
+/** Usage snapshot handed to the page. */
+export interface McpToolStats {
+  readonly ok: boolean
+  readonly tools: readonly McpToolStatsRow[]
+  readonly totalCalls: number
+  readonly toolCount: number
+  readonly recent: readonly { readonly name: string; readonly ok: boolean; readonly ms: number; readonly at: number }[]
+  readonly servers: Readonly<Record<string, { readonly calls: number; readonly errors: number; readonly tools: number }>>
+}
+
+/** One named server set ("toolset preset"). */
+export interface McpPreset {
+  readonly id: string
+  readonly name: string
+  readonly servers: readonly string[]
+  readonly updatedAt: number
+}
+
+/** Saved presets plus the currently enabled servers (which chip is active). */
+export interface McpPresetList {
+  readonly ok: boolean
+  readonly presets: readonly McpPreset[]
+  readonly active: readonly string[]
+}
+
+/** Outcome of applying one preset. */
+export interface McpPresetApplyOutcome {
+  readonly ok: boolean
+  readonly name?: string
+  readonly servers?: readonly string[]
+  readonly changed?: number
+  readonly error?: { readonly message: string }
+}
+
+/** Servers not serving tools right now (drives the rail badge). */
+export interface McpHealth {
+  readonly ok: boolean
+  readonly total: number
+  readonly down: readonly string[]
+  readonly needsAuth: readonly string[]
+}
+
+/** One Session's server scope. */
+export interface McpSessionScope {
+  readonly sessionId: string
+  readonly servers: readonly string[]
+  readonly updatedAt: number
 }
 
 export type { McpSettingsSectionProps, McpManagerInjected } from './McpSettingsSection.tsx'
@@ -351,6 +420,27 @@ export async function apply(ctx: Context): Promise<void> {
     setPlacement,
     setPinned: async (pins) => patchPrefs({ pins }),
     setAliases: async (aliases) => patchPrefs({ aliases }),
+    stats: async (request) => unwrap(() => manager.stats(request ?? {})),
+    statsReset: async () => {
+      const result = await unwrap(() => manager.statsReset())
+      return { ok: result.ok }
+    },
+    sessionScopes: async () => unwrap(() => manager.sessionScopes()),
+    health: async () => unwrap(() => manager.health()),
+    presets: async () => {
+      const list = await unwrap(() => manager.presets())
+      return { presets: list.presets, active: list.active }
+    },
+    presetSave: async (name) => {
+      const result = await unwrap(() => manager.presetSave({ name }))
+      return { ok: result.ok, presets: result.presets, active: result.active, error: result.error }
+    },
+    presetApply: async (request) => unwrap(() => manager.presetApply(request)),
+    presetDelete: async (id) => {
+      const list = await unwrap(() => manager.presetDelete({ id }))
+      return { presets: list.presets, active: list.active }
+    },
+    sessionScopeClear: async (sessionId) => unwrap(() => manager.sessionScopeClear({ sessionId })),
     prefsRead: async () => {
       const stored = await withTimeout(unwrap(() => manager.uiPrefs()), 3000)
       prefs = {
@@ -362,6 +452,7 @@ export async function apply(ctx: Context): Promise<void> {
     },
     surface,
   })
+
 
   // `main` is registered unconditionally: the rail entry may come and go, but a
   // selected panel id must always resolve (layout.selectPanel throws for an
@@ -419,6 +510,35 @@ export async function apply(ctx: Context): Promise<void> {
       if (activeMainPanel() === PANEL_ID) layout()?.selectPanel?.(null)
     }
   }
+
+  /**
+   * Rail badge poller. The icon cannot poll itself (the shell renders it as a
+   * plain function, so hooks would throw), hence: read the snapshot here, and
+   * when the badge state changes re-register the rail cell so the shell renders
+   * the new dot.
+   */
+  const badgePoll = window.setInterval(() => {
+    if (disposed) return
+    void Promise.resolve(manager.health()).then(
+      (next) => {
+        if (disposed) return
+        const before = hasHealthBadge()
+        const beforeCount = next.down.length + next.needsAuth.length
+        setHealthSnapshot({ down: next.down.length, needsAuth: next.needsAuth.length })
+        const after = hasHealthBadge()
+        // Only re-render when the dot would actually change.
+        if (before !== after && stopSidebar !== null) {
+          stopSidebar()
+          stopSidebar = null
+          sync()
+        } else if (beforeCount === 0) {
+          // nothing to show
+        }
+      },
+      () => {},
+    )
+  }, 30_000)
+  stops.push(() => window.clearInterval(badgePoll))
 
   try {
     const stored = await withTimeout(unwrap(() => manager.uiPrefs()), 3000)

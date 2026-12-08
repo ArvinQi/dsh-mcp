@@ -46,6 +46,22 @@ export interface McpManagerInjected extends McpServerFormRemote, McpToolControlR
   setAliases: (aliases: Readonly<Record<string, readonly string[]>>) => Promise<McpPrefsWrite>
   /** Re-read the durable prefs (used on mount, so a remount never shows a stale snapshot). */
   prefsRead: () => Promise<McpPrefs>
+  /** Per-tool usage totals (`lib/tool-stats.js`); empty until a tool has run. */
+  stats: (request?: { top?: number }) => Promise<McpToolStats>
+  /** Drop every usage counter. */
+  statsReset: () => Promise<{ ok: boolean }>
+  /** Saved toolset presets plus the currently enabled servers. */
+  presets: () => Promise<{ presets: readonly McpPreset[]; active: readonly string[] }>
+  /** Save the current enabled set (or an explicit set) under a name. */
+  presetSave: (name: string) => Promise<{ ok: boolean; presets: readonly McpPreset[]; active: readonly string[]; error?: { message: string } }>
+  /** Enable the preset's servers and disable the rest. */
+  presetApply: (request: { id?: string; name?: string }) => Promise<McpPresetApplyOutcome>
+  /** Delete one preset. */
+  presetDelete: (id: string) => Promise<{ presets: readonly McpPreset[]; active: readonly string[] }>
+  /** Sessions that carry their own server scope. */
+  sessionScopes: () => Promise<{ scopes: readonly McpSessionScope[] }>
+  /** Drop one Session's scope (it follows the global setting again). */
+  sessionScopeClear: (sessionId: string) => Promise<{ ok: boolean; error?: { message: string } }>
   /** Which surface rendered this page. */
   surface: McpSurface
   /** Settings shell affordance: close the modal (settings surface only). */
@@ -122,6 +138,61 @@ function findDuplicates(tools: readonly McpToolView[]): Map<string, { server: st
   return duplicates
 }
 
+/** One tool's usage totals, mirrored from the Host. */
+interface McpToolStatsRow {
+  readonly name: string
+  readonly calls: number
+  readonly errors: number
+  readonly failureRate: number
+  readonly avgMs: number
+  readonly lastMs: number
+  readonly lastAt: number
+}
+
+/** Usage snapshot handed to the page. */
+interface McpToolStats {
+  readonly ok: boolean
+  readonly tools: readonly McpToolStatsRow[]
+  readonly totalCalls: number
+  readonly toolCount: number
+  readonly recent: readonly { readonly name: string; readonly ok: boolean; readonly ms: number; readonly at: number }[]
+  readonly servers: Readonly<Record<string, { readonly calls: number; readonly errors: number; readonly tools: number }>>
+}
+
+/** One named server set ("toolset preset"). */
+interface McpPreset {
+  readonly id: string
+  readonly name: string
+  readonly servers: readonly string[]
+  readonly updatedAt: number
+}
+
+/** Outcome of applying one preset. */
+interface McpPresetApplyOutcome {
+  readonly ok: boolean
+  readonly name?: string
+  readonly servers?: readonly string[]
+  readonly changed?: number
+  readonly error?: { readonly message: string }
+}
+
+/** One Session's server scope. */
+interface McpSessionScope {
+  readonly sessionId: string
+  readonly servers: readonly string[]
+  readonly updatedAt: number
+}
+
+/** Human "43m" / "2h 10m" / "3d 4h" for a duration in milliseconds. */
+function formatSpan(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`
+  const days = Math.floor(hours / 24)
+  return hours % 24 === 0 ? `${days}d` : `${days}d ${hours % 24}h`
+}
+
 /** Group pinned tool names by server, keeping the pin order inside a server. */
 function groupPins(pins: readonly string[]): Array<[string, string[]]> {
   const groups = new Map<string, string[]>()
@@ -195,6 +266,22 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [prefs, setPrefs] = useState<McpPrefs>(props.prefs)
+  /** Ticking clock for the token countdown (30s is plenty for minute precision). */
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  /** Per-tool usage totals; `null` until the first read lands. */
+  const [stats, setStats] = useState<McpToolStats | null>(null)
+  /** Saved toolset presets, and the servers enabled right now. */
+  const [presets, setPresets] = useState<readonly McpPreset[]>([])
+  const [enabledNow, setEnabledNow] = useState<readonly string[]>([])
+  const [presetBusy, setPresetBusy] = useState(false)
+  const [presetName, setPresetName] = useState('')
+  const [presetError, setPresetError] = useState<string | null>(null)
+  /** Sessions that scoped their own server set (read-only on this page). */
+  const [scopes, setScopes] = useState<readonly McpSessionScope[]>([])
 
   const [placementSaving, setPlacementSaving] = useState(false)
   const [placementError, setPlacementError] = useState<string | null>(null)
@@ -231,6 +318,111 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
     )
     return () => { live = false }
   }, [])
+
+  /** Usage counters and Session scopes: best-effort side data, never blocking. */
+  const loadSideData = (): void => {
+    void props.stats().then(
+      (next) => setStats(next),
+      () => {},
+    )
+    void props.sessionScopes().then(
+      (next) => setScopes(next.scopes),
+      () => {},
+    )
+    void props.presets().then(
+      (next) => { setPresets(next.presets); setEnabledNow(next.active) },
+      () => {},
+    )
+  }
+  useEffect(() => {
+    // Loaded once per mount, and refreshed after a server refresh (a tool that
+    // just ran should show up without a page reload).
+    loadSideData()
+  }, [])
+
+  const statsByName = new Map((stats?.tools ?? []).map((row) => [row.name, row]))
+
+  /** Apply one preset: enabling some servers, disabling the rest (option A). */
+  const applyPreset = (preset: McpPreset): void => {
+    setPresetBusy(true)
+    setPresetError(null)
+    void props.presetApply({ id: preset.id }).then(
+      (result) => {
+        if (!result.ok) {
+          setPresetError(result.error?.message ?? t('presetFailed'))
+          return
+        }
+        setEnabledNow([...preset.servers].sort())
+        setActionNotice(fillTemplate(t('presetApplied'), { name: preset.name, count: result.changed ?? 0 }))
+        // The mounts changed: reload the server list so phases/tools match.
+        void Promise.all([list().then(setServers, () => {}), props.toolsList().then(setTools, () => {})])
+      },
+      (error: unknown) => setPresetError(error instanceof Error ? error.message : String(error)),
+    ).finally(() => setPresetBusy(false))
+  }
+
+  /** Save the current enabled set under a name. */
+  const savePreset = (): void => {
+    const name = presetName.trim()
+    if (name.length === 0) return
+    setPresetBusy(true)
+    setPresetError(null)
+    void props.presetSave(name).then(
+      (result) => {
+        if (!result.ok) {
+          setPresetError(result.error?.message ?? t('presetFailed'))
+          return
+        }
+        setPresets(result.presets)
+        setEnabledNow(result.active)
+        setPresetName('')
+        setActionNotice(fillTemplate(t('presetSaved'), { name }))
+      },
+      (error: unknown) => setPresetError(error instanceof Error ? error.message : String(error)),
+    ).finally(() => setPresetBusy(false))
+  }
+
+  /**
+   * One credential line: a static token counts down to its `exp`, an OAuth
+   * credential shows when it was last refreshed (its access token expiry is
+   * never the real deadline — the refresh token decides, and that one is
+   * invisible until it fails).
+   */
+  const renderTokenMeta = (server: McpServerView): ReactNode => {
+    const token = server.token
+    if (token === undefined) return null
+    if (token.kind === 'static' && token.expiresAt !== undefined) {
+      const left = token.expiresAt - now
+      return (
+        <span
+          className={left <= 0 ? `${css.tokenMeta} ${css.tokenDead}` : left < 10 * 60_000 ? `${css.tokenMeta} ${css.tokenSoon}` : css.tokenMeta}
+          title={token.source === undefined ? undefined : `${token.source}`}
+        >
+          {left > 0
+            ? fillTemplate(t('tokenLeft'), { time: formatSpan(left) })
+            : fillTemplate(t('tokenExpired'), { time: formatSpan(-left) })}
+        </span>
+      )
+    }
+    if (token.lastRefreshAt !== undefined) {
+      return (
+        <span className={css.tokenMeta}>
+          {fillTemplate(t('tokenRefreshedAt'), {
+            time: new Date(token.lastRefreshAt).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' }),
+          })}
+        </span>
+      )
+    }
+    if (token.expiresAt !== undefined) {
+      const left = token.expiresAt - now
+      return (
+        <span className={left <= 0 ? `${css.tokenMeta} ${css.tokenDead}` : css.tokenMeta}>
+          {left > 0 ? fillTemplate(t('tokenLeft'), { time: formatSpan(left) }) : fillTemplate(t('tokenExpired'), { time: formatSpan(-left) })}
+        </span>
+      )
+    }
+    return null
+  }
 
   /**
    * Persist a new display location and apply it. The Host owns the stored
@@ -805,6 +997,56 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
       </div>
 
       <div className={css.module}>
+        {presets.length === 0 && presetName.length === 0 ? null : null}
+        <div className={css.presetBar}>
+          <span className={css.presetLabel}>{t('presetLabel')}</span>
+          {presets.map((preset) => {
+            const active = preset.servers.length === enabledNow.length
+              && preset.servers.every((name) => enabledNow.includes(name))
+            return (
+              <span key={preset.id} className={active ? `${css.presetChip} ${css.presetChipActive}` : css.presetChip}>
+                <button
+                  type="button"
+                  className={`${controls.button} ${css.presetApply}`}
+                  disabled={presetBusy}
+                  title={preset.servers.join(', ') || t('presetEmpty')}
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.name}
+                  <span className={css.presetCount}>{preset.servers.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${controls.button} ${css.presetRemove}`}
+                  disabled={presetBusy}
+                  aria-label={t('presetDelete')}
+                  title={t('presetDelete')}
+                  onClick={() => {
+                    setPresetBusy(true)
+                    void props.presetDelete(preset.id).then(
+                      (next) => { setPresets(next.presets); setEnabledNow(next.active) },
+                      () => {},
+                    ).finally(() => setPresetBusy(false))
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
+            )
+          })}
+          <input
+            className={css.presetInput}
+            value={presetName}
+            placeholder={t('presetPlaceholder')}
+            disabled={presetBusy}
+            onChange={(event) => setPresetName(event.currentTarget.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') savePreset() }}
+          />
+          <button type="button" className={controls.button} disabled={presetBusy || presetName.trim().length === 0} onClick={savePreset}>
+            {t('presetSave')}
+          </button>
+        </div>
+        {presetError !== null ? <p className={css.warn} role="alert">{presetError}</p> : null}
         <div className={css.configHeader}>
           <span className={css.moduleTitle}>{t('configTitle')}</span>
           <div className={css.configActions}>
@@ -925,6 +1167,43 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
             </div>
           </div>
         ) : null}
+        {/* Session scopes are set from inside a Session (`/mcp only …`); the page
+            only shows which Sessions narrowed their own server set, so a
+            "missing server" is explainable instead of mysterious. */}
+        {scopes.length === 0 ? null : (
+          <div className={css.scopeBlock}>
+            <div className={css.pinnedHeader}>
+              <span className={css.scopeTitle}>
+                {fillTemplate(t('scopeTitle'), { count: scopes.length })}
+              </span>
+              <span className={css.muted}>{t('scopeHint')}</span>
+            </div>
+            <ul className={css.scopeList}>
+              {scopes.map((scope) => (
+                <li key={scope.sessionId} className={css.scopeRow}>
+                  <span className={css.scopeSession}>{scope.sessionId.slice(0, 8)}</span>
+                  <span className={css.scopeServers}>{scope.servers.join(', ') || t('scopeNone')}</span>
+                  <button
+                    type="button"
+                    className={`${controls.button} ${css.pinnedRemove}`}
+                    title={t('scopeClearHint')}
+                    aria-label={t('scopeClearHint')}
+                    onClick={() => {
+                      void props.sessionScopeClear(scope.sessionId).then(
+                        (result) => {
+                          if (result.ok) setScopes((prev) => prev.filter((row) => row.sessionId !== scope.sessionId))
+                        },
+                        () => {},
+                      )
+                    }}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul className={css.list}>
           {state.servers.flatMap(server => {
             const isRefreshing = refreshing.has(server.serverName)
@@ -991,6 +1270,12 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
                       <span>{server.transport}</span>
                       <span>{t('toolCount')}: {server.status.tools.length}</span>
                       <span>{t('envVars')}: {server.env.length}</span>
+                      {renderTokenMeta(server)}
+                      {stats?.servers[server.serverName] === undefined ? null : (
+                        <span className={css.usageMeta}>
+                          {fillTemplate(t('statsServerUsage'), { calls: stats.servers[server.serverName].calls })}
+                        </span>
+                      )}
                       {duplicate === undefined ? null : (
                         <span className={css.duplicateHint}>
                           {fillTemplate(t('duplicateBadge'), { server: duplicate.server, count: duplicate.count })}
@@ -1146,7 +1431,19 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
                                 >
                                   ?
                                 </button>
-                                <span className={css.helpTip} role="tooltip">{tool.description}</span>
+                                <span className={css.helpTip} role="tooltip">
+                                  {tool.description}
+                                  {statsByName.has(tool.name) ? (
+                                    <>
+                                      {'\n'}
+                                      {fillTemplate(t('statsToolUsage'), {
+                                        calls: statsByName.get(tool.name)?.calls ?? 0,
+                                        avg: statsByName.get(tool.name)?.avgMs ?? 0,
+                                        errors: statsByName.get(tool.name)?.errors ?? 0,
+                                      })}
+                                    </>
+                                  ) : null}
+                                </span>
                               </span>
                               <button
                                 type="button"

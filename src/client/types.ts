@@ -98,6 +98,17 @@ export interface McpServerView {
   readonly oauth?: boolean
   /** Valid stored OAuth tokens exist (managed row with the OAuth switch on). */
   readonly oauthAuthorized?: boolean
+  /**
+   * Credential expiry facts: a static JWT found in a header/env value, or the
+   * stored OAuth credential (its access-token `exp` and when it was last saved).
+   * Absent when the server carries nothing time-limited we can read.
+   */
+  readonly token?: {
+    readonly kind: 'static' | 'oauth'
+    readonly expiresAt?: number
+    readonly lastRefreshAt?: number
+    readonly source?: string
+  }
   readonly status: McpServerStatus
   /** `plugin` = stored and mounted here; `cordis` = declared in a patch layer. */
   readonly source?: McpServerSource

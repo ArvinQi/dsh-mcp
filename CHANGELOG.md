@@ -28,6 +28,18 @@
 
 - **refresh token 失效后无法恢复**：`refresh_token is invalid or expired` / `invalid_grant` 现在被识别为「凭据作废」——清掉旧 token（保留 client 注册）、标记需重新授权、并自愈重挂一次，不再让「刷新」用一个死 token 反复失败
 - **左栏图标消失**：图标被当成 React 组件包装后 hook 顺序被打乱（cell 变 inactive），随后又把轮询插到 `stops` 声明前造成 TDZ 抛错。现在图标是零 hook 纯函数，轮询在插件里做，只在圆点状态变化时重注册 cell
+## [1.16.3] - 2026-12-09
+
+- **支持版本**：**dsh `0.2.2-rc.3`**
+
+### 修复
+
+- **开启 OAuth 的服务器如果同时填了静态 `Authorization` 头，OAuth 永远不生效，服务器再也挂不上（trip-test 现象）**：MCP SDK 的 `_commonHeaders()` 先写 OAuth 的 `Authorization`，随后把 `requestInit.headers` 展开覆盖上去 —— 手写头优先级更高。于是手填的那个（通常早就过期的）`Bearer` 会长期遮蔽 provider 每次刷新出来的 token：请求永远 401，挂载永远失败，重新授权后仍然 401，表现为「OAuth 不续期 / 卡死 / 无法重新授权」。
+  - `oauth: true` 的服务器现在会**忽略手写的 `Authorization` 头**（任何大小写），该头由 OAuth provider 独占；挂载与测试连接两条路径都生效，并在挂载时打一条 warn 说明。
+  - 顺带修一个状态矛盾：**已启用但当前没有挂载记录**的服务器不再显示成「未启用」（原来 `mount?.phase ?? "stopped"`），改为按「启用中」显示，与禁用按钮的语义一致。
+  - 新增 `lib/mcp-headers.js`（依赖自由）与 `test/mcp-headers.test.mjs`（3 条：任意大小写都剔除、保留其它头且不改入参、空表容错）。
+  - 设置表单在「勾了 OAuth 且填了 Authorization 头」时直接给出警告，避免再踩同一个坑。
+
 ## [1.16.2] - 2026-12-08
 
 - **支持版本**：**dsh `0.2.2-rc.3`**

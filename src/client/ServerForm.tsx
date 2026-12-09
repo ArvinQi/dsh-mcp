@@ -53,6 +53,23 @@ export interface McpServerFormProps {
   onSaved?: (serverName: string, warning?: string) => void
 }
 
+/**
+ * Heuristic: does the raw header text declare an `Authorization` header?
+ *
+ * The Host ignores that header whenever OAuth is on (the MCP SDK would
+ * otherwise let it shadow the provider's token), so the form warns instead of
+ * letting the user believe the pasted token still applies.
+ */
+function hasAuthorizationHeader(text: string): boolean {
+  return text.split(/\r?\n/).some((line) => {
+    const colon = line.indexOf(':')
+    const equals = line.indexOf('=')
+    const cut = colon === -1 ? equals : equals === -1 ? colon : Math.min(colon, equals)
+    if (cut <= 0) return false
+    return line.slice(0, cut).trim().toLowerCase() === 'authorization'
+  })
+}
+
 /** Render the editor for one server draft. */
 export function McpServerForm(props: McpServerFormProps): ReactNode {
   const { draft, busy, testRunning, test, t, actions, injected, onSaved } = props
@@ -347,6 +364,9 @@ export function McpServerForm(props: McpServerFormProps): ReactNode {
           {t('oauthAuth')}
         </label>
         <p className={css.hint}>{t('oauthAuthHint')}</p>
+        {draft.oauth && !stdio && hasAuthorizationHeader(draft.headersText) ? (
+          <p className={css.warn} role="status">{t('oauthIgnoresAuthorization')}</p>
+        ) : null}
 
         {draft.oauth && !stdio && oauthPhase !== 'idle' ? (
           <p className={oauthPhase === 'authorized' ? css.oauthOk : css.oauthWaiting} role="status">

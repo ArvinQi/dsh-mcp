@@ -41,6 +41,13 @@
   line-height: 20px;
 }
 
+.warn {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-warning-primary, var(--dsw-alias-state-error-primary));
+}
+
 .field {
   display: flex;
   flex-direction: column;

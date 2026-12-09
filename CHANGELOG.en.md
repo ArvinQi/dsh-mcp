@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [Unreleased]
+
+### Fixed
+
+- **A server with OAuth enabled plus a manual `Authorization` header never used OAuth and could not mount (the trip-test case)**: the MCP SDK's `_commonHeaders()` writes the OAuth `Authorization` first and then spreads `requestInit.headers` over it, so the manual header wins. A hand-pasted — usually long-expired — `Bearer` therefore shadows every token the provider refreshes: requests stay 401, the mount keeps failing, and re-authorizing does not help. It presents as "OAuth never renews / gets stuck / cannot re-authorize".
+  - A server with `oauth: true` now **ignores any manual `Authorization` header** (any casing); the provider is its only writer. Applied to both the mount and the test-connection path, with a warning logged at mount time.
+  - Also fixes a contradictory state: an **enabled server with no current mount entry** no longer renders as "not enabled" (`mount?.phase ?? "stopped"`), reading as "enabling" instead — consistent with a lit disable button.
+  - Adds `lib/mcp-headers.js` (dependency-free) and `test/mcp-headers.test.mjs` (3 cases: every casing dropped, other headers kept and the input untouched, empty map tolerated).
+
 ## [1.16.2] - 2026-12-08
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

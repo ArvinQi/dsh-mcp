@@ -12,6 +12,15 @@
 - **支持版本**：**dsh `0.2.2-rc.3`** —— 最新版本在 `0.2.2-rc.3` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [Unreleased]
+
+### 修复
+
+- **开启 OAuth 的服务器如果同时填了静态 `Authorization` 头，OAuth 永远不生效，服务器再也挂不上（trip-test 现象）**：MCP SDK 的 `_commonHeaders()` 先写 OAuth 的 `Authorization`，随后把 `requestInit.headers` 展开覆盖上去 —— 手写头优先级更高。于是手填的那个（通常早就过期的）`Bearer` 会长期遮蔽 provider 每次刷新出来的 token：请求永远 401，挂载永远失败，重新授权后仍然 401，表现为「OAuth 不续期 / 卡死 / 无法重新授权」。
+  - `oauth: true` 的服务器现在会**忽略手写的 `Authorization` 头**（任何大小写），该头由 OAuth provider 独占；挂载与测试连接两条路径都生效，并在挂载时打一条 warn 说明。
+  - 顺带修一个状态矛盾：**已启用但当前没有挂载记录**的服务器不再显示成「未启用」（原来 `mount?.phase ?? "stopped"`），改为按「启用中」显示，与禁用按钮的语义一致。
+  - 新增 `lib/mcp-headers.js`（依赖自由）与 `test/mcp-headers.test.mjs`（3 条：任意大小写都剔除、保留其它头且不改入参、空表容错）。
+
 ## [1.16.2] - 2026-12-08
 
 - **支持版本**：**dsh `0.2.2-rc.3`**

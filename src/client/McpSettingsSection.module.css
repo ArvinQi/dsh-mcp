@@ -683,6 +683,8 @@
 }
 
 .scopeTitle {
+  flex: none;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
   color: var(--dsw-alias-label-secondary);
@@ -720,11 +722,14 @@
 
 /* Usage numbers read as metadata, not as a control. */
 .usageMeta {
+  white-space: nowrap;
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* Credential countdown: metadata until it matters, then warm. */
+/* Credential countdown: metadata until it matters, then warm. Never breaks
+   mid-phrase, so a wrapping meta row stays readable. */
 .tokenMeta {
+  white-space: nowrap;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -816,4 +821,23 @@
 
 .presetInput:focus-visible {
   border-color: #2f6fed;
+}
+
+/* The usage line inside the tool tooltip: quieter and tighter than the
+   description, so it reads as metadata attached to it. */
+.helpTipUsage {
+  display: block;
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Idle state of the Session-scope feature: one muted line, no box. */
+.scopeHintLine {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
 }

@@ -62,6 +62,8 @@ export interface McpManagerInjected extends McpServerFormRemote, McpToolControlR
   sessionScopes: () => Promise<{ scopes: readonly McpSessionScope[] }>
   /** Drop one Session's scope (it follows the global setting again). */
   sessionScopeClear: (sessionId: string) => Promise<{ ok: boolean; error?: { message: string } }>
+  /** Write one Session's server scope (composer picker). */
+  sessionScopeSet: (request: { sessionId: string; servers: readonly string[] }) => Promise<{ scopes: readonly McpSessionScope[] }>
   /** Which surface rendered this page. */
   surface: McpSurface
   /** Settings shell affordance: close the modal (settings surface only). */
@@ -335,9 +337,11 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
     )
   }
   useEffect(() => {
-    // Loaded once per mount, and refreshed after a server refresh (a tool that
-    // just ran should show up without a page reload).
     loadSideData()
+    // Counters move while the page sits open (a tool call in another Session was
+    // invisible until a reload), so poll them like the OAuth badge does.
+    const timer = window.setInterval(loadSideData, 30_000)
+    return () => window.clearInterval(timer)
   }, [])
 
   const statsByName = new Map((stats?.tools ?? []).map((row) => [row.name, row]))
@@ -390,7 +394,13 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
    */
   const renderTokenMeta = (server: McpServerView): ReactNode => {
     const token = server.token
-    if (token === undefined) return null
+    if (token === undefined) {
+      // A long header/env value with no readable `exp` is almost certainly a
+      // hand-pasted token: say so, otherwise the countdown feature looks absent.
+      const opaque = server.headers.some((header) => header.value.trim().length >= 20)
+        || server.env.some((entry) => (entry.value ?? '').trim().length >= 20)
+      return opaque ? <span className={css.tokenMeta}>{t('tokenOpaque')}</span> : null
+    }
     if (token.kind === 'static' && token.expiresAt !== undefined) {
       const left = token.expiresAt - now
       return (
@@ -1172,6 +1182,7 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
             "missing server" is explainable instead of mysterious. */}
         {scopes.length === 0 ? null : (
           <div className={css.scopeBlock}>
+            <>
             <div className={css.pinnedHeader}>
               <span className={css.scopeTitle}>
                 {fillTemplate(t('scopeTitle'), { count: scopes.length })}
@@ -1202,6 +1213,7 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
                 </li>
               ))}
             </ul>
+            </>
           </div>
         )}
         <ul className={css.list}>
@@ -1271,11 +1283,11 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
                       <span>{t('toolCount')}: {server.status.tools.length}</span>
                       <span>{t('envVars')}: {server.env.length}</span>
                       {renderTokenMeta(server)}
-                      {stats?.servers[server.serverName] === undefined ? null : (
+                      {(stats?.servers[server.serverName]?.calls ?? 0) > 0 ? (
                         <span className={css.usageMeta}>
-                          {fillTemplate(t('statsServerUsage'), { calls: stats.servers[server.serverName].calls })}
+                          {fillTemplate(t('statsServerUsage'), { calls: stats?.servers[server.serverName]?.calls ?? 0 })}
                         </span>
-                      )}
+                      ) : null}
                       {duplicate === undefined ? null : (
                         <span className={css.duplicateHint}>
                           {fillTemplate(t('duplicateBadge'), { server: duplicate.server, count: duplicate.count })}
@@ -1434,14 +1446,13 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
                                 <span className={css.helpTip} role="tooltip">
                                   {tool.description}
                                   {statsByName.has(tool.name) ? (
-                                    <>
-                                      {'\n'}
+                                    <span className={css.helpTipUsage}>
                                       {fillTemplate(t('statsToolUsage'), {
                                         calls: statsByName.get(tool.name)?.calls ?? 0,
                                         avg: statsByName.get(tool.name)?.avgMs ?? 0,
                                         errors: statsByName.get(tool.name)?.errors ?? 0,
                                       })}
-                                    </>
+                                    </span>
                                   ) : null}
                                 </span>
                               </span>

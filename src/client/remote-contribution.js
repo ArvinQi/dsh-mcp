@@ -498,6 +498,28 @@ const _deepseek_ai_dsh_mcp_manager_mcpManager_health_result$schema = z.object({
   'needsAuth': z.array(z.string()).readonly(),
 })
 
+const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_parameter_0$schema = z.object({
+  'sessionId': z.string().readonly(),
+  'servers': z.array(z.string()).readonly(),
+})
+const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_result$schema = z.union([
+  z.object({
+    'ok': z.literal(true).readonly(),
+    'scopes': z.array(z.object({
+      'sessionId': z.string().readonly(),
+      'servers': z.array(z.string()).readonly(),
+      'updatedAt': z.number().readonly(),
+    })).readonly(),
+  }),
+  z.object({
+    'ok': z.literal(false).readonly(),
+    'error': z.object({
+      'code': z.string().readonly(),
+      'message': z.string().readonly(),
+    }).readonly(),
+  }),
+])
+
 const _mcpPresetSchema = z.object({
   'id': z.string().readonly(),
   'name': z.string().readonly(),
@@ -591,6 +613,33 @@ const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeClear_result$schema = 
 export const TYPERT_REMOTE = {
   package: 'dsh-mcp',
   descriptors: [
+    {
+      id: 'dsh-mcp#mcpManager/sessionScopeSet',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'sessionScopeSet',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          wire: 'request',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: 'dsh-mcp/types#McpManagerSessionScopeSetRequest',
+            schema: _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_parameter_0$schema,
+            create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_parameter_0$schema,
+          },
+        },
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerSessionScopeSetResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
     {
       id: 'dsh-mcp#mcpManager/presets',
       service: 'dshMcpManager',

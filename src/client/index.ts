@@ -27,6 +27,7 @@ import remoteContribution from './remote-contribution.js'
 import { McpSettingsSection, type McpManagerInjected } from './McpSettingsSection.tsx'
 import { McpPage } from './McpPage.tsx'
 import { McpIcon, hasHealthBadge, setHealthSnapshot } from './McpIcon.tsx'
+import { McpComposerScope, setComposerScopeApi } from './McpComposerScope.tsx'
 import { en, zh, type McpSettingsLocaleKey } from './locales.ts'
 import { createMcpManagerStore, draftToSubmission } from './mcp-store.ts'
 
@@ -119,6 +120,7 @@ interface McpManagerRemote {
   presetSave(request: { readonly name: string; readonly servers?: readonly string[] }): Promise<McpRemoteResult<McpPresetList & { readonly error?: { readonly message: string } }>>
   presetApply(request: { readonly id?: string; readonly name?: string }): Promise<McpRemoteResult<McpPresetApplyOutcome>>
   presetDelete(request: { readonly id: string }): Promise<McpRemoteResult<McpPresetList>>
+  sessionScopeSet(request: { readonly sessionId: string; readonly servers: readonly string[] }): Promise<McpRemoteResult<{ readonly ok: boolean; readonly scopes: readonly McpSessionScope[] }>>
   sessionScopeClear(request: { readonly sessionId: string }): Promise<McpRemoteResult<{ readonly ok: boolean; readonly error?: { readonly message: string } }>>
 }
 
@@ -436,6 +438,7 @@ export async function apply(ctx: Context): Promise<void> {
       return { ok: result.ok, presets: result.presets, active: result.active, error: result.error }
     },
     presetApply: async (request) => unwrap(() => manager.presetApply(request)),
+    sessionScopeSet: async (request) => unwrap(() => manager.sessionScopeSet(request)),
     presetDelete: async (id) => {
       const list = await unwrap(() => manager.presetDelete({ id }))
       return { presets: list.presets, active: list.active }
@@ -466,6 +469,56 @@ export async function apply(ctx: Context): Promise<void> {
     inject: () => injected('panel'),
   }, McpPage))
   stops.push(stopMain)
+
+  // The composer picker writes the *current Session's* scope, so it lives in a
+  // session-scoped slot and gets `sessionId` from there. Its copy and remotes
+  // arrive through a module-level reader (the shell passes no custom props).
+  setComposerScopeApi({
+    servers: async () => {
+      const [servers, tools] = await Promise.all([
+        injected('panel').list().catch(() => []),
+        injected('panel').toolsList().then((next) => next.tools).catch(() => []),
+      ])
+      const counts = new Map<string, number>()
+      for (const tool of tools) {
+        const name = String(tool.name ?? '')
+        if (!name.startsWith('mcp__')) continue
+        const serverName = name.slice('mcp__'.length).split('__')[0]
+        if (serverName.length === 0) continue
+        counts.set(serverName, (counts.get(serverName) ?? 0) + 1)
+      }
+      return servers.map((server) => ({
+        serverName: server.serverName,
+        enabled: server.enabled === true,
+        toolCount: counts.get(server.serverName) ?? 0,
+      }))
+    },
+    scopeOf: async (sessionId) => {
+      const list = await injected('panel').sessionScopes().catch(() => ({ scopes: [] }))
+      return list.scopes.find((scope) => scope.sessionId === sessionId)?.servers ?? null
+    },
+    setScope: async (sessionId, servers) => {
+      const result = await injected('panel').sessionScopeSet({ sessionId, servers })
+      return result.scopes.find((scope) => scope.sessionId === sessionId)?.servers ?? null
+    },
+    text: (key, values) => {
+      if (key === 'label') {
+        return t('scopeComposerLabel')
+          .replace('{count}', String(values?.count ?? 0))
+          .replace('{total}', String(values?.total ?? 0))
+      }
+      if (key === 'all') return t('scopeComposerAll')
+      if (key === 'close') return t('scopeComposerClose')
+      return t('scopeComposerEmpty')
+    },
+  })
+  const stopComposer = ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left',
+    id: 'mcp-scope',
+    order: 50,
+    locale: NS,
+  }, McpComposerScope))
+  stops.push(stopComposer)
 
   let stopSettings: (() => void) | null = null
   let stopSidebar: (() => void) | null = null

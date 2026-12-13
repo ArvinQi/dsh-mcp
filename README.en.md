@@ -54,6 +54,7 @@ Migrated and merged from uncommitted MCP work in the `deepseek-harness` reposito
 - **Per-server refresh** button: re-pulls server status and tool list.
 - **Tool control**:
   - Injection mode: `search` (on-demand, default — the model hot-injects tools via `mcp_tool_search`) and `full` (inject every enabled tool each request).
+  - Clear hot tools: the **Clear hot tools (N)** button at the end of the injection-mode row drops every hot-injected tool (N = the count from the last read), effective from the next request — no `dsh` restart. Pinned tools and per-tool switches are untouched.
   - Per-server tools live in the tool catalog (all checked by default); unchecking a tool keeps it out of injection. Changes take effect immediately.
 - **OAuth authentication** (host, `lib/oauth.js`): on a 401 + OAuth challenge from a `streamable-http`
   server, runs the authorization-code + PKCE flow — receives the callback on a loopback server,
@@ -403,6 +404,9 @@ Check in order:
   - In `search` mode, the model calls `mcp_tool_search` to discover and hot-inject the MCP tools it needs.
 - **Tool toggles**: click **Expand tools** to see all tools of that server (all checked by default);
   unchecking a tool keeps it out of injection, applied immediately without saving.
+- **Clear hot tools**: the button at the end of the injection-mode row empties the hot set, so the
+  next request injects no hot tools again. Switching the injection mode also clears it, but that
+  changes the mode as well; pinned tools stay resident and are never affected.
 
 **Verifying the effect**:
 

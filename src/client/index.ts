@@ -85,6 +85,11 @@ interface McpManagerRemote {
   toolsList(): Promise<McpRemoteResult<{ readonly tools: readonly unknown[]; readonly mode: unknown; readonly hotSize: number }>>
   toolsSet(request: { readonly name: string; readonly enabled: boolean }): Promise<McpRemoteResult<{ readonly ok: boolean }>>
   toolsMode(request: { readonly mode: unknown }): Promise<McpRemoteResult<{ readonly ok: boolean }>>
+  toolsClearHot(): Promise<McpRemoteResult<{
+    readonly ok: boolean
+    readonly cleared: number
+    readonly hotSize: number
+  }>>
   envList(): Promise<McpRemoteResult<{ readonly vars: readonly unknown[] }>>
   envSet(request: { readonly vars: readonly unknown[] }): Promise<McpRemoteResult<{ readonly vars: readonly unknown[] }>>
   adopt(request: { readonly serverName: string }): Promise<McpRemoteResult<{
@@ -379,6 +384,11 @@ export async function apply(ctx: Context): Promise<void> {
     toolsMode: async (request) => {
       const result = await unwrap(() => manager.toolsMode({ mode: request.mode }))
       return { ok: result.ok }
+    },
+    toolsClearHot: async () => {
+      // No wire parameters: the Host clears its own hot set.
+      const result = await unwrap(() => manager.toolsClearHot())
+      return { cleared: result.cleared, hotSize: result.hotSize }
     },
     envList: async () => {
       const result = await unwrap(() => manager.envList())

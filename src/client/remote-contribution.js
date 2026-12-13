@@ -327,6 +327,11 @@ const _deepseek_ai_dsh_mcp_manager_mcpManager_toolsMode_result$schema = z.union(
   'message': z.string().readonly(),
 }).readonly(),
 })])
+const _deepseek_ai_dsh_mcp_manager_mcpManager_toolsClearHot_result$schema = z.object({
+  'ok': z.literal(true).readonly(),
+  'cleared': z.number().readonly(),
+  'hotSize': z.number().readonly(),
+})
 const _deepseek_ai_dsh_mcp_manager_mcpManager_envList_result$schema = z.object({
   'ok': z.literal(true).readonly(),
   'vars': z.array(z.object({
@@ -1030,6 +1035,22 @@ export const TYPERT_REMOTE = {
         typeSymbol: 'dsh-mcp/types#McpManagerToolsModeResult',
         schema: _deepseek_ai_dsh_mcp_manager_mcpManager_toolsMode_result$schema,
         create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_toolsMode_result$schema,
+      },
+      sourceLocation: {"file":"lib/index.js"},
+    },
+    {
+      id: 'dsh-mcp#mcpManager/toolsClearHot',
+      service: 'dshMcpManager',
+      namespace: 'mcpManager',
+      method: 'toolsClearHot',
+      invocation: { kind: 'direct' },
+      parameters: [
+      ],
+      result: {
+        mode: 'strict',
+        typeSymbol: 'dsh-mcp/types#McpManagerToolsClearHotResult',
+        schema: _deepseek_ai_dsh_mcp_manager_mcpManager_toolsClearHot_result$schema,
+        create: () => _deepseek_ai_dsh_mcp_manager_mcpManager_toolsClearHot_result$schema,
       },
       sourceLocation: {"file":"lib/index.js"},
     },

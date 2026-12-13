@@ -82,6 +82,8 @@ test("the built bundle carries the OAuth button, its 5s polling, and the new rem
 		"oauthStatus",
 		"oauthRequired",
 		"oauthAuthorized",
+		"toolsClearHot",
+		"clearHot",
 	]) {
 		assert.ok(source.includes(marker), `lib/client.js must carry "${marker}" — rebuild it (npm run build)`);
 	}

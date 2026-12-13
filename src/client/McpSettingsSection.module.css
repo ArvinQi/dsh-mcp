@@ -841,3 +841,9 @@
   line-height: 17px;
   color: var(--dsw-alias-label-tertiary);
 }
+
+/* "Clear hot" closes the injection-mode row: margin-left pushes it to the
+   right edge, and a narrow viewport simply wraps it onto the next line. */
+.clearHot {
+  margin-left: auto;
+}

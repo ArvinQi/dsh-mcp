@@ -198,6 +198,10 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
 
   const [placementSaving, setPlacementSaving] = useState(false)
   const [placementError, setPlacementError] = useState<string | null>(null)
+  /** A clear-hot request is in flight (the button is disabled meanwhile). */
+  const [clearingHot, setClearingHot] = useState(false)
+  /** Result of the last clear-hot click: shown right under the mode row. */
+  const [hotNotice, setHotNotice] = useState<string | null>(null)
   const timersRef = useRef<number[]>([])
   /** Servers whose flow died (no listener, no tokens): stop polling them. */
   const oauthStoppedRef = useRef<Set<string>>(new Set())
@@ -389,6 +393,36 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
       refreshTools()
     })
   }
+
+  /**
+   * Drop every hot-injected tool without touching the mode. Switching modes
+   * also clears the hot set, but that changes the injection mode; this is the
+   * "just forget what was injected" control.
+   */
+  const clearHot = (): void => {
+    setClearingHot(true)
+    void props.toolsClearHot().then(
+      (result) => {
+        setClearingHot(false)
+        setHotNotice(fillTemplate(t('toolsClearHotDone'), { count: result.cleared }))
+        refreshTools()
+      },
+      (error) => {
+        setClearingHot(false)
+        console.error('[dsh-mcp] toolsClearHot failed:', error)
+        setHotNotice(String((error instanceof Error ? error.message : error) ?? error))
+        refreshTools()
+      },
+    )
+  }
+
+  // The notice is an acknowledgement, not state: it clears itself so the hint
+  // line returns to the mode explanation without a second click.
+  useEffect(() => {
+    if (hotNotice === null) return
+    const timer = window.setTimeout(() => setHotNotice(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [hotNotice])
 
   /** Flip a set of tools locally without persisting yet (drag painting). */
   const optimisticEnabled = (names: ReadonlySet<string>, enabled: boolean): void => {
@@ -775,9 +809,22 @@ export function McpSettingsSection(props: McpSettingsSectionProps): ReactNode {
           />
           {t('toolsModeFull')}
         </label>
+        <button
+          type="button"
+          className={`${controls.button} ${css.clearHot}`}
+          // Only the in-flight request disables it: `hotSize` is the last read
+          // snapshot and can be stale (the model may have searched since), so
+          // gating on `hotSize === 0` would lock the user out of a non-empty
+          // hot set until the page re-reads it.
+          disabled={clearingHot}
+          title={t('toolsClearHotTitle')}
+          onClick={clearHot}
+        >
+          {fillTemplate(t('toolsClearHot'), { count: tools?.hotSize ?? 0 })}
+        </button>
       </div>
       <p className={css.modeHint}>
-        {toolsError !== null ? toolsError : tools === null ? t('toolsLoading') : mode === 'search' ? t('toolsHintSearch') : t('toolsHintFull')}
+        {hotNotice ?? (toolsError !== null ? toolsError : tools === null ? t('toolsLoading') : mode === 'search' ? t('toolsHintSearch') : t('toolsHintFull'))}
       </p>
 
       <div className={css.module}>

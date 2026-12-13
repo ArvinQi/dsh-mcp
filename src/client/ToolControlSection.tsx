@@ -22,6 +22,8 @@ export interface McpToolControlRemote {
   toolsSet: (request: { name: string; enabled: boolean }) => Promise<{ ok: boolean }>
   /** Switch the injection mode. */
   toolsMode: (request: { mode: McpToolInjectionMode }) => Promise<{ ok: boolean }>
+  /** Clear every hot-injected tool (the Host-wide hot set); reports the count. */
+  toolsClearHot: () => Promise<{ ok: boolean; cleared: number; hotSize: number }>
 }
 
 /** Props: the injected Remote face plus the bound locale `t`. */

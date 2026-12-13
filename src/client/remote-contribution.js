@@ -500,7 +500,7 @@ const _deepseek_ai_dsh_mcp_manager_mcpManager_health_result$schema = z.object({
 
 const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_parameter_0$schema = z.object({
   'sessionId': z.string().readonly(),
-  'servers': z.array(z.string()).readonly(),
+  'servers': z.array(z.string()).readonly().optional(),
 })
 const _deepseek_ai_dsh_mcp_manager_mcpManager_sessionScopeSet_result$schema = z.union([
   z.object({

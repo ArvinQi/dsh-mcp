@@ -15,8 +15,8 @@ test('the Host can write one Session scope, dropping unknown names', () => {
 	assert.match(host, /Remote\("sessionScopeSet"\)/, 'the remote exists');
 	const body = host.slice(host.indexOf('async sessionScopeSet(request)'), host.indexOf('async sessionScopeClear(request)'));
 	assert.match(body, /const known = new Set/, 'names are validated against the table');
-	assert.match(body, /persistSessionScope\(sessionId, void 0\)/, 'an empty set clears the scope');
-	assert.match(body, /persistSessionScope\(sessionId, servers\)/, 'otherwise it is stored');
+	assert.match(body, /persistSessionScope\(sessionId, void 0\)/, 'an absent list clears the scope');
+	assert.match(body, /persistSessionScope\(sessionId, given\)/, 'otherwise it is stored (an empty array too)');
 	assert.match(read('src/client/remote-contribution.js'), /method: 'sessionScopeSet'/, 'the descriptor exists');
 });
 
@@ -31,9 +31,10 @@ test('the picker sits in the composer tool row and portals its popover', () => {
 	assert.match(index, /sessionScopeSet\(\{ sessionId, servers \}\)/, 'a toggle writes the scope');
 });
 
-test('the picker applies toggles immediately and refuses an empty set', () => {
+test('the picker applies toggles immediately and permits an empty set', () => {
 	const picker = read('src/client/McpComposerScope.tsx');
-	assert.match(picker, /if \(next\.length === 0\) return/, 'unchecking everything is refused (use 全部)');
-	assert.match(picker, /void face\.setScope\(sessionId, next\)/, 'each toggle is written at once');
+	assert.match(picker, /apply\(active\.includes\(name\) \? active\.filter/, 'a tag toggles membership');
+	assert.match(picker, /next\.length === total && total > 0 \? undefined : next/, 'selecting everything follows the global set');
+	assert.match(picker, /void write\.then\(/, 'each toggle is written at once');
 	assert.match(picker, /30_000/, 'and the chip refreshes on its own');
 });

@@ -33,8 +33,8 @@ export interface ScopeServer {
 export interface ComposerScopeApi {
   readonly servers: () => Promise<readonly ScopeServer[]>
   readonly scopeOf: (sessionId: string) => Promise<readonly string[] | null>
-  readonly setScope: (sessionId: string, servers: readonly string[]) => Promise<readonly string[] | null>
-  readonly text: (key: 'label' | 'all' | 'close' | 'empty', values?: { count?: number; total?: number }) => string
+  readonly setScope: (sessionId: string, servers?: readonly string[]) => Promise<readonly string[] | null>
+  readonly text: (key: 'label' | 'all' | 'empty', values?: { count?: number; total?: number }) => string
 }
 
 let api: ComposerScopeApi | null = null
@@ -93,19 +93,23 @@ export function McpComposerScope(props: { sessionId?: string }): JSX.Element | n
     })
   }
 
-  /** Write the checked set; the Host drops unknown names and never stores empty. */
+  /**
+   * Write the tag set. Selecting every enabled server is the same as following
+   * the global list, so it clears the override instead of storing a redundant
+   * copy (which would also freeze out servers enabled later).
+   */
   const apply = (next: readonly string[]): void => {
-    setScoped(next)
-    void face.setScope(sessionId, next).then(
+    const normalized = next.length === total && total > 0 ? undefined : next
+    setScoped(normalized === undefined ? null : next)
+    const write = normalized === undefined ? face.setScope(sessionId) : face.setScope(sessionId, normalized)
+    void write.then(
       (saved) => setScoped(saved),
       () => { void read() },
     )
   }
 
   const toggle = (name: string): void => {
-    const next = active.includes(name) ? active.filter((entry) => entry !== name) : [...active, name]
-    if (next.length === 0) return
-    apply(next)
+    apply(active.includes(name) ? active.filter((entry) => entry !== name) : [...active, name])
   }
 
   return (
@@ -126,32 +130,49 @@ export function McpComposerScope(props: { sessionId?: string }): JSX.Element | n
       {open && anchor !== null
         ? createPortal(
             <div className={css.panel} style={{ left: anchor.left, bottom: anchor.bottom }}>
-              <div className={css.panelTitle}>{face.text('label', { count: active.length, total })}</div>
+              <div className={css.panelHeader}>
+                <span className={css.panelTitle}>{face.text('label', { count: active.length, total })}</span>
+                <button
+                  type="button"
+                  className={`${controls.button} ${css.close}`}
+                  aria-label="close"
+                  title="close"
+                  onClick={() => setOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
               <div className={css.panelList}>
                 {enabled.length === 0
                   ? <div className={css.panelEmpty}>{face.text('empty')}</div>
-                  : enabled.map((server) => (
-                      <label key={server.serverName} className={css.row}>
-                        <input
-                          type="checkbox"
-                          checked={active.includes(server.serverName)}
-                          onChange={() => toggle(server.serverName)}
-                        />
-                        <span className={css.rowName}>{server.serverName}</span>
-                        <span className={css.rowCount}>{server.toolCount}</span>
-                      </label>
-                    ))}
+                  : (
+                      <div className={css.tags}>
+                        {enabled.map((server) => {
+                          const on = active.includes(server.serverName)
+                          return (
+                            <button
+                              key={server.serverName}
+                              type="button"
+                              className={on ? `${controls.button} ${css.tag} ${css.tagOn}` : `${controls.button} ${css.tag}`}
+                              aria-pressed={on}
+                              onClick={() => toggle(server.serverName)}
+                            >
+                              {server.serverName}
+                              <span className={css.tagCount}>{server.toolCount}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
               </div>
               <div className={css.panelFooter}>
+                <span className={css.footerHint}>点击标签增减</span>
                 <button
                   type="button"
                   className={`${controls.button} ${css.action}`}
                   onClick={() => apply(enabled.map((server) => server.serverName))}
                 >
                   {face.text('all')}
-                </button>
-                <button type="button" className={`${controls.button} ${css.action}`} onClick={() => setOpen(false)}>
-                  {face.text('close')}
                 </button>
               </div>
             </div>,

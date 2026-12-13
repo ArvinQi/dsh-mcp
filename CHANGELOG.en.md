@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [Unreleased]
+
+### Added
+
+- **"Clear hot tools" button**: `search` (on-demand) mode puts every tool `mcp_tool_search` matched into the hot set (`hotTools`, LRU-bounded at 60). Until now only switching the injection mode cleared it, and that necessarily changes the mode too — forgetting the injected tools alone meant restarting `dsh`.
+  - The injection-mode row (Settings page and the sidebar panel, which render the same section) now ends with a **Clear hot tools (N)** button, N being the count from the last read (it is disabled only while the request is in flight — the snapshot can be stale because the model may have searched since, and gating on it would lock the user out of a non-empty hot set). A successful click reports "Cleared N hot tools; the next request no longer sees them".
+  - The host gains the Remote `toolsClearHot`, returning `{ ok, cleared, hotSize }`. It also clears `mcp_tool_search`'s same-query guard (`searchGuard`): without that, re-searching the same words after a clear answers "you already asked", which reads as a broken search.
+  - Pinned tools and per-tool switches are untouched; the button also works in `full` mode (MCP calls accumulate the hot set there too, so clearing is harmless).
+  - Tests: `test/tools-clear-hot.test.mjs` (8 cases across the four layers) and `test/host-tools-clear-hot.test.mjs` (3 behavioural cases; needs the DSH module closure, skipped in CI).
+
 ## [1.16.3] - 2026-12-09
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

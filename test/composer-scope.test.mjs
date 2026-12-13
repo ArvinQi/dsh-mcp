@@ -52,3 +52,13 @@ test('toggling a tag changes no geometry, so the row cannot jump', () => {
 	}
 	assert.match(selected, /border-color:/, 'only the colour moves');
 });
+
+test('the footer button flips between select-all and turn-all-off', () => {
+	const picker = read('src/client/McpComposerScope.tsx');
+	const locales = read('src/client/locales.ts');
+	assert.match(picker, /const allOn = total > 0 && active\.length === total/, 'the state is derived from the tag set');
+	assert.match(picker, /apply\(allOn \? \[\] : enabled\.map/, 'all-on turns everything off, otherwise it selects all');
+	assert.match(picker, /allOn \? face\.text\('clearAll'\) : face\.text\('selectAll'\)/, 'the label states the action');
+	assert.ok(locales.includes("scopeComposerClearAll: '全部关闭'"), 'zh copy');
+	assert.ok(locales.includes("scopeComposerSelectAll: '全部选中'"), 'zh copy for the other direction');
+});

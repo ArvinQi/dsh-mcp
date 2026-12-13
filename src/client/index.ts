@@ -507,7 +507,8 @@ export async function apply(ctx: Context): Promise<void> {
           .replace('{count}', String(values?.count ?? 0))
           .replace('{total}', String(values?.total ?? 0))
       }
-      if (key === 'all') return t('scopeComposerAll')
+      if (key === 'selectAll') return t('scopeComposerSelectAll')
+      if (key === 'clearAll') return t('scopeComposerClearAll')
       if (key === 'close') return t('scopeComposerClose')
       return t('scopeComposerEmpty')
     },

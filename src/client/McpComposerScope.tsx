@@ -34,7 +34,7 @@ export interface ComposerScopeApi {
   readonly servers: () => Promise<readonly ScopeServer[]>
   readonly scopeOf: (sessionId: string) => Promise<readonly string[] | null>
   readonly setScope: (sessionId: string, servers?: readonly string[]) => Promise<readonly string[] | null>
-  readonly text: (key: 'label' | 'all' | 'empty', values?: { count?: number; total?: number }) => string
+  readonly text: (key: 'label' | 'selectAll' | 'clearAll' | 'empty', values?: { count?: number; total?: number }) => string
 }
 
 let api: ComposerScopeApi | null = null
@@ -83,6 +83,9 @@ export function McpComposerScope(props: { sessionId?: string }): JSX.Element | n
   const enabled = servers.filter((server) => server.enabled)
   const active = scoped === null ? enabled.map((server) => server.serverName) : [...scoped]
   const total = enabled.length
+  // Every server on means "follow the global list" (no override is stored), so
+  // the footer button flips between that and an explicit empty scope.
+  const allOn = total > 0 && active.length === total
 
   const place = (): void => {
     const rect = button.current?.getBoundingClientRect()
@@ -170,9 +173,9 @@ export function McpComposerScope(props: { sessionId?: string }): JSX.Element | n
                 <button
                   type="button"
                   className={`${controls.button} ${css.action}`}
-                  onClick={() => apply(enabled.map((server) => server.serverName))}
+                  onClick={() => apply(allOn ? [] : enabled.map((server) => server.serverName))}
                 >
-                  {face.text('all')}
+                  {allOn ? face.text('clearAll') : face.text('selectAll')}
                 </button>
               </div>
             </div>,

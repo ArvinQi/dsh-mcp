@@ -41,7 +41,7 @@
     "url": "https://github.com/ArvinQi/dsh-mcp/issues"
   },
   "dsh": {
-    "supported": "0.2.2-rc.3",
+    "supported": "^0.2.2-rc.3 || ^0.3.0-rc.1",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -53,5 +53,8 @@
       ],
       "platform": "web"
     }
+  },
+  "engines": {
+    "dsh": "^0.2.2-rc.3 || ^0.3.0-rc.1"
   }
 }

@@ -38,3 +38,17 @@ test('the picker applies toggles immediately and permits an empty set', () => {
 	assert.match(picker, /void write\.then\(/, 'each toggle is written at once');
 	assert.match(picker, /30_000/, 'and the chip refreshes on its own');
 });
+
+test('toggling a tag changes no geometry, so the row cannot jump', () => {
+	// The first version bolded the selected pill; bolder text measured wider and
+	// shoved its neighbours aside on every click.
+	const css = read('src/client/McpComposerScope.module.css');
+	const rule = (name) => css.slice(css.indexOf(`.tags .${name} {`), css.indexOf('}', css.indexOf(`.tags .${name} {`)));
+	const base = rule('tag');
+	const selected = rule('tagOn');
+	assert.match(base, /border: 1px solid/, 'the base pill carries the border');
+	for (const property of ['border-width', 'border:', 'padding', 'font-size', 'line-height', 'font-weight', 'letter-spacing']) {
+		assert.ok(!selected.includes(property), `selection must not change ${property}`);
+	}
+	assert.match(selected, /border-color:/, 'only the colour moves');
+});

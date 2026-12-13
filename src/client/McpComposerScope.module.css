@@ -167,11 +167,13 @@
   border-color: var(--dsw-alias-label-tertiary);
 }
 
+/* Selection changes colour only. A weight change (600) re-measured the text and
+   nudged every neighbouring pill, so the whole row jumped on click; border
+   width and padding stay identical between the two states. */
 .tags .tagOn {
   border-color: #2f6fed;
   background: color-mix(in srgb, #2f6fed 12%, transparent);
   color: #1f63d6;
-  font-weight: 600;
 }
 
 .tagCount {

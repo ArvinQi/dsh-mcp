@@ -46,7 +46,11 @@ test("the host registers toolsClearHot as a Remote method", () => {
 
 test("clearing empties the hot set and the same-query guard", () => {
 	const body = hostMethodBody();
-	assert.match(body, /const cleared = this\.hotTools\.size/, "the page shows how many were dropped");
+	assert.match(
+		body,
+		/toolGate\(\)\.clear\(\)/,
+		"search mode registers lazily, so clearing must unregister what the gate admitted",
+	);
 	assert.match(body, /this\.hotTools\.clear\(\)/);
 	assert.match(
 		body,

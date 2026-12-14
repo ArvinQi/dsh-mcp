@@ -12,6 +12,12 @@
 - **支持版本**：**dsh `0.2.2-rc.3`** —— 最新版本在 `0.2.2-rc.3` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [1.18.2] - 2026-12-14
+
+### 修复
+
+- **0.3 上 stdio 服务器挂载失败**：`cannot get property "root" without inject`。`mcp-client` 用 `ctx.root` 作 `activeServerNames` 的 key，而 0.3 把 `ctx.root` 变成了需要显式 inject 的服务。新增 `rootKeyOf()`：0.2 仍读 `ctx.root`，0.3 回退到 `ctx.fiber.root`（同样的隔离粒度），再不行退回 `ctx`。两处读写都改用它。
+
 ## [1.18.1] - 2026-12-14
 
 - **支持版本**：**dsh `>=0.2.2-rc.3 <0.4.0-0`**（`0.2.2-rc.5` 与 `0.3.0-rc.1` 实测）

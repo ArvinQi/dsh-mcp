@@ -20,7 +20,7 @@
 
 - **支持 DSH 0.3.0**：0.3.0 移除了注册期的 `when` 门控与 `tools.resolve()`，`search` 模式的按需注入改由 **per-Agent 工具限制**（`lib/agent-tool-view.js`）实现——在 Agent 自己的作用域键上 `tools.restrict({ allow })`，白名单里始终保留非 MCP 工具；`agent/created` 与每个 `agent/pre-step` 重算，所以 `/mcp only`、固定（pin）、注入模式、单工具开关照旧在下一步生效。
   - 顺带解决一个更隐蔽的问题：0.3.0 里插件启用前就已注册的 MCP 工具不需要再"按步过滤"，`allow` 白名单天然把它们排除在外。
-  - 诊断行新增 `view=<n>a/<n>r`（已跟踪 Agent 数 / 已装限制数）与 `viewError=`：设置页与 `mcp_tool_search` 的清单/未命中答复里都能直接看出这套机制是否装上、有没有报错。
+  - 诊断行新增 `view=<n>a/<n>r`（已跟踪 Agent 数 / 已装限制数）与 `viewError=`：设置页与 `mcp_tool_search` 的清单答复（含清单为空时）都能直接看出这套机制是否装上、有没有报错；检索未命中的答复仍按原有口径列出已挂载服务器。
   - 测试：`test/agent-tool-view.test.mjs` 7 条——waterfall 必须 `next()`（否则整轮 `decision.kind` 崩）、scope 工厂抛错不拖垮回合、放宽时先 lift 再 restrict、重装失败不计数、非 MCP 工具始终保留、dispose 每条限制只释放一次、`agent/created` 不打断事件链。
 
 ### 修复

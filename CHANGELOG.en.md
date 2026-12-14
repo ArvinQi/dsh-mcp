@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **DSH 0.3.0 support**: 0.3.0 dropped the registration-time `when` gate and `tools.resolve()`, so on-demand `search`-mode injection is now implemented with a **per-Agent tool restriction** (`lib/agent-tool-view.js`): `tools.restrict({ allow })` is applied in the Agent's own scope key, every non-MCP tool stays in the allow list, and it is recomputed on `agent/created` and on every `agent/pre-step` — so `/mcp only`, pins, the injection mode and per-tool switches still take effect on the next step.
   - It also removes a subtler problem: tools registered before the plugin loaded no longer need per-step filtering on 0.3.0 — the allow list excludes them by construction.
-  - The diagnosis line gains `view=<n>a/<n>r` (Agents tracked / restrictions in force) and `viewError=`; both the Settings page and `mcp_tool_search`'s list/miss replies show it, so it is obvious whether the mechanism is installed and whether it is failing.
+  - The diagnosis line gains `view=<n>a/<n>r` (Agents tracked / restrictions in force) and `viewError=`; the Settings page and `mcp_tool_search`'s list reply (including an empty list) show it, so it is obvious whether the mechanism is installed and whether it is failing. A search miss keeps its existing answer, which lists the mounted servers.
   - Tests: 7 cases in `test/agent-tool-view.test.mjs` — the waterfall must call `next()`, a throwing scope factory never breaks the turn, widening lifts before re-restricting, a rejected re-install is not counted, non-MCP tools are always kept, dispose lifts exactly once per Agent, and `agent/created` does not bail the chain.
 
 ### Fixed

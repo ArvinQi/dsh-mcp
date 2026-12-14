@@ -2,7 +2,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=en)](https://dshfind.com/en/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **Supported DSH version**: `dsh 0.2.2-rc.3` — the latest release is developed and verified on `0.2.2-rc.3`, declared in `package.json` → `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+> **Supported DSH version**: `dsh >=0.2.2-rc.3 <0.4.0-0` (verified on 0.2.2-rc.5 and 0.3.0-rc.1) — decided by `package.json` → `engines.dsh`, mirrored in `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 
 ![Settings preview](static/snapshot.en.webp)
 

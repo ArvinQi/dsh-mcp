@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [1.18.0] - 2026-12-14
+
+- **Supported DSH version**: **dsh `>=0.2.2-rc.3 <0.4.0-0`** (`0.2.2-rc.5` and `0.3.0-rc.1` verified)
+
+### Compatibility
+
+- **DSH 0.3.0-rc.1 support**: `package.json` now carries `engines.dsh: >=0.2.2-rc.3 <0.4.0-0`. Both DSH 0.2 and 0.3 evaluate `engines.dsh` first and ignore peer ranges when it is present; previously only the self-described `dsh.supported` field existed, so the install gate had nothing to check on 0.3.
+- `dsh.supported` now states the same range. Verified in an isolated 0.3.0-rc.1 home: install passes, the client bundle merges and loads, and the MCP panel plus hot-injection entry points work.
+- No code changes; `lib/index.js` and `client.js` are identical to 1.17.1.
+
 ## [1.17.1] - 2026-12-13
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

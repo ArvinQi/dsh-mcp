@@ -2,7 +2,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=en)](https://dshfind.com/en/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **Supported DSH version**: `dsh 0.2.2-rc.3` — the latest release is developed and verified on `0.2.2-rc.3`, declared in `package.json` → `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+> **Supported DSH version**: `dsh 0.3.0-rc.1` / `0.2.2-rc.3` — from 1.18.0 both lines are supported: 0.3.0 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`), and the latest release is developed and verified on `0.3.0-rc.1`, declared in `package.json` → `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 
 ![Settings preview](static/snapshot.en.webp)
 
@@ -142,6 +142,7 @@ dsh-mcp/
 ├── cordis.patch.yml      bundle patch: inserts the plugin row (id/name = dsh-mcp) on install
 ├── lib/
 │   ├── index.js          host half (McpManagerService, built from mcp-manager)
+│   ├── agent-tool-view.js per-Agent tool restriction: 0.3.0 mirrors the 0.2.x `when` semantics with tools.restrict (1.18.0)
 │   ├── cordis-servers.js reads natively declared MCP servers from the patch layers (1.11.0)
 │   ├── patch-writer.js   managed-block writer: disables a declaration on takeover (backup/atomic/idempotent)
 │   ├── mcp-client.js     vendored MCP client (from @deepseek-ai/dsh-mcp-client, with tool-list stability extension)

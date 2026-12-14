@@ -4,7 +4,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=zh)](https://dshfind.com/zh/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **支持版本**：`dsh 0.2.2-rc.3` —— 最新版本在 `0.2.2-rc.3` 上开发与验证，`package.json` → `dsh.supported` 同步声明。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+> **支持版本**：`dsh 0.3.0-rc.1` / `0.2.2-rc.3` —— 1.18.0 起两条线同时支持：0.3.0 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义，最新版本在 `0.3.0-rc.1` 上开发与验证，`package.json` → `dsh.supported` 同步声明。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 
 ![设置页预览](static/snapshot.webp)
 
@@ -157,6 +157,7 @@ dsh-mcp/
 ├── cordis.patch.yml      bundle patch：安装后自动 insert 插件行（id/name = dsh-mcp）
 ├── lib/
 │   ├── index.js          host 半部（McpManagerService，源自 mcp-manager 构建产物）
+│   ├── agent-tool-view.js per-Agent 工具限制：0.3.0 起用 tools.restrict 复刻 0.2.x 的 when 语义（1.18.0）
 │   ├── cordis-servers.js 读取 patch 层原生声明的 MCP 服务器（1.11.0）
 │   ├── patch-writer.js   受管块写入器：接管时在 patch 文件里停用声明行（备份/原子/幂等）
 │   ├── mcp-client.js     vendored MCP 客户端（源自 @deepseek-ai/dsh-mcp-client，含工具列表稳定扩展）

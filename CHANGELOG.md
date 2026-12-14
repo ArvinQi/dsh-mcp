@@ -9,9 +9,25 @@
 
 ## 兼容性
 
-- **支持版本**：**dsh `0.2.2-rc.3`** —— 最新版本在 `0.2.2-rc.3` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+- **支持版本**：**dsh `0.3.0-rc.1` / `0.2.2-rc.3`** —— 1.18.0 起两条线同时支持（0.3.0 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门），最新版本在 `0.3.0-rc.1` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [1.18.0] - 2026-12-14
+
+- **支持版本**：**dsh `0.3.0-rc.1`**（同一份代码继续支持 `0.2.2-rc.3`，按核心能力自动选路）
+
+### 新增
+
+- **支持 DSH 0.3.0**：0.3.0 移除了注册期的 `when` 门控与 `tools.resolve()`，`search` 模式的按需注入改由 **per-Agent 工具限制**（`lib/agent-tool-view.js`）实现——在 Agent 自己的作用域键上 `tools.restrict({ allow })`，白名单里始终保留非 MCP 工具；`agent/created` 与每个 `agent/pre-step` 重算，所以 `/mcp only`、固定（pin）、注入模式、单工具开关照旧在下一步生效。
+  - 顺带解决一个更隐蔽的问题：0.3.0 里插件启用前就已注册的 MCP 工具不需要再"按步过滤"，`allow` 白名单天然把它们排除在外。
+  - 诊断行新增 `view=<n>a/<n>r`（已跟踪 Agent 数 / 已装限制数）与 `viewError=`：设置页与 `mcp_tool_search` 的清单/未命中答复里都能直接看出这套机制是否装上、有没有报错。
+  - 测试：`test/agent-tool-view.test.mjs` 7 条——waterfall 必须 `next()`（否则整轮 `decision.kind` 崩）、scope 工厂抛错不拖垮回合、放宽时先 lift 再 restrict、重装失败不计数、非 MCP 工具始终保留、dispose 每条限制只释放一次、`agent/created` 不打断事件链。
+
+### 修复
+
+- `tools.schemas()` 在 0.3.0 被 `getAll()` 取代：收敛成 `toolDefinitions()`，0.2.x / 0.3.0 双版本可用。
+- `ctx.root` 在 0.3.0 是需要 `inject` 的服务：改用已注入的 `ctx.tools` 作 WeakMap 键（server 名去重）。
+- `package.json` 增加 `engines.dsh` 范围并更新 `dsh.supported`，此后版本闸门可以拦截不兼容组合。
 ## [1.17.1] - 2026-12-13
 
 - **支持版本**：**dsh `0.2.2-rc.3`**（本版在 `0.2.2-rc.5` 上开发与实测）

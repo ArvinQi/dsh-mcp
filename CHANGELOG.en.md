@@ -9,9 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compatibility
 
-- **Supported DSH version**: **dsh `0.2.2-rc.3`** — the latest release is developed and verified on `0.2.2-rc.3` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+- **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [1.18.0] - 2026-12-14
+
+- **Supported DSH version**: **dsh `0.3.0-rc.1`** (the same build keeps working on `0.2.2-rc.3`; the seam is chosen from the core capabilities)
+
+### Added
+
+- **DSH 0.3.0 support**: 0.3.0 dropped the registration-time `when` gate and `tools.resolve()`, so on-demand `search`-mode injection is now implemented with a **per-Agent tool restriction** (`lib/agent-tool-view.js`): `tools.restrict({ allow })` is applied in the Agent's own scope key, every non-MCP tool stays in the allow list, and it is recomputed on `agent/created` and on every `agent/pre-step` — so `/mcp only`, pins, the injection mode and per-tool switches still take effect on the next step.
+  - It also removes a subtler problem: tools registered before the plugin loaded no longer need per-step filtering on 0.3.0 — the allow list excludes them by construction.
+  - The diagnosis line gains `view=<n>a/<n>r` (Agents tracked / restrictions in force) and `viewError=`; both the Settings page and `mcp_tool_search`'s list/miss replies show it, so it is obvious whether the mechanism is installed and whether it is failing.
+  - Tests: 7 cases in `test/agent-tool-view.test.mjs` — the waterfall must call `next()`, a throwing scope factory never breaks the turn, widening lifts before re-restricting, a rejected re-install is not counted, non-MCP tools are always kept, dispose lifts exactly once per Agent, and `agent/created` does not bail the chain.
+
+### Fixed
+
+- `tools.schemas()` was replaced by `getAll()` in 0.3.0: both collapse into `toolDefinitions()`, working on 0.2.x and 0.3.0.
+- `ctx.root` is an injected service on 0.3.0: the WeakMap key is the already-injected `ctx.tools` (server-name dedupe).
+- `package.json` declares an `engines.dsh` range and updates `dsh.supported`, so the version gate can now reject unsupported combinations.
 ## [1.17.1] - 2026-12-13
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

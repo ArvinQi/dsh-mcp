@@ -12,6 +12,14 @@
 - **支持版本**：**dsh `0.2.2-rc.3`** —— 最新版本在 `0.2.2-rc.3` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [1.18.1] - 2026-12-14
+
+- **支持版本**：**dsh `>=0.2.2-rc.3 <0.4.0-0`**（`0.2.2-rc.5` 与 `0.3.0-rc.1` 实测）
+
+### 修复
+
+- **DSH 0.3 上的连接器面板报错**：`gateway/internal: this.ctx.tools.schemas is not a function`。0.3 把 `tools.schemas()` 换成了 `tools.getAll()`（返回的 `ToolDefinition` 仍继承 `ToolSchema`，含 `name`/`description`/`parameters`）。新增 `listTools()`：优先 `getAll()`，回退 `schemas()`，读取抛错（同名多定义）时返回空列表而不是让整个面板失败；5 处调用点全部改用它。
+
 ## [1.18.0] - 2026-12-14
 
 - **支持版本**：**dsh `>=0.2.2-rc.3 <0.4.0-0`**（`0.2.2-rc.5` 与 `0.3.0-rc.1` 实测）

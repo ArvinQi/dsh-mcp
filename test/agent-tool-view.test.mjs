@@ -166,3 +166,45 @@ test("dispose lifts every restriction and releases each scope", () => {
   assert.equal(events.filter((event) => event.startsWith("lift:")).length, 2, "one lift per Agent, no double release");
   assert.equal(view.stats().agents, 0);
 });
+
+test("admits sees a tool-execution-shaped context so the Session scope row applies", () => {
+  // `/mcp only` is keyed by `context.agent.id`; passing the bare Agent made the
+  // lookup miss and the Session scope silently did nothing on 0.3.0.
+  const { ctx, listeners, createScope } = makeOrderedCtx();
+  const seen = [];
+  installAgentToolView(ctx, {
+    admits: (name, context) => {
+      seen.push(context);
+      return true;
+    },
+    createScope,
+  });
+  listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+
+  assert.equal(seen.length, 2, "one call per restrictable MCP tool");
+  for (const context of seen) assert.equal(context.agent, agent, "the Agent must arrive under .agent");
+});
+
+test("a session event refreshes the view before the next step captures its list", () => {
+  // Regression: refreshing only in `agent/pre-step` put a freshly searched tool
+  // into the step *after* the next one (capture happens before the waterfall),
+  // so `mcp_tool_search` no longer meant "call it on the next step".
+  const { ctx, listeners, events, createScope } = makeOrderedCtx();
+  let hot = new Set(["mcp__srv__tool"]);
+  installAgentToolView(ctx, { admits: (name) => hot.has(name), createScope });
+  listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+
+  hot = new Set(["mcp__srv__tool", "mcp__other__tool"]);
+  listeners.get("session/event")({}, { type: "tool/result" });
+
+  assert.equal(events.at(-1), "restrict:read_file,mcp__srv__tool,mcp__other__tool");
+});
+
+test("a refresh with nothing changed leaves the registry alone", () => {
+  const { ctx, listeners, events, createScope } = makeOrderedCtx();
+  installAgentToolView(ctx, { admits: () => true, createScope });
+  listeners.get("agent/created")({ agent });
+  for (let i = 0; i < 5; i += 1) listeners.get("session/event")({}, { type: "assistant/message" });
+
+  assert.equal(events.length, 1, "one install, no churn");
+});

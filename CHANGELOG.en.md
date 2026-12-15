@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [1.18.1] - 2026-12-15
+
+- **Supported DSH version**: **dsh `0.3.0-rc.1`** (`0.2.2-rc.3` stays supported)
+
+### Fixed
+
+- **A tool matched by `mcp_tool_search` became callable one step late (0.3.0)**: 0.3.0 captures a step's tool list (`ToolStep.capture()`) *before* the `agent/pre-step` waterfall, so recomputing the per-Agent restriction only there pushed a tool searched in this step to the step after next. The restriction is now recomputed after **every session event** (published synchronously on append, always before the next capture), restoring the 0.2.x behaviour: search once, call it on the next step.
+- **`/mcp only` had no effect on 0.3.0**: the per-Agent view handed the bare Agent to the admission predicate as if it were a tool-execution context, so `context.agent?.id` was undefined and the Session scope row was skipped silently. It now passes `{ agent }` (`Agent.id` is the SessionId).
+
+### Internal
+
+- A refresh whose allow list is unchanged no longer re-installs the restriction, so the per-event recompute does not churn the registry (or the prompt cache).
 ## [1.18.0] - 2026-12-14
 
 - **Supported DSH version**: **dsh `0.3.0-rc.1`** (the same build keeps working on `0.2.2-rc.3`; the seam is chosen from the core capabilities)

@@ -12,34 +12,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
-## [1.18.1] - 2026-12-15
-
-- **Supported DSH version**: **dsh `0.3.0-rc.1`** (`0.2.2-rc.3` stays supported)
-
-### Fixed
-
-- **A tool matched by `mcp_tool_search` became callable one step late (0.3.0)**: 0.3.0 captures a step's tool list (`ToolStep.capture()`) *before* the `agent/pre-step` waterfall, so recomputing the per-Agent restriction only there pushed a tool searched in this step to the step after next. The restriction is now recomputed after **every session event** (published synchronously on append, always before the next capture), restoring the 0.2.x behaviour: search once, call it on the next step.
-- **`/mcp only` had no effect on 0.3.0**: the per-Agent view handed the bare Agent to the admission predicate as if it were a tool-execution context, so `context.agent?.id` was undefined and the Session scope row was skipped silently. It now passes `{ agent }` (`Agent.id` is the SessionId).
-
-### Internal
-
-- A refresh whose allow list is unchanged no longer re-installs the restriction, so the per-event recompute does not churn the registry (or the prompt cache).
-## [1.18.0] - 2026-12-14
+## [1.18.0] - 2026-12-15
 
 - **Supported DSH version**: **dsh `0.3.0-rc.1`** (the same build keeps working on `0.2.2-rc.3`; the seam is chosen from the core capabilities)
 
 ### Added
 
-- **DSH 0.3.0 support**: 0.3.0 dropped the registration-time `when` gate and `tools.resolve()`, so on-demand `search`-mode injection is now implemented with a **per-Agent tool restriction** (`lib/agent-tool-view.js`): `tools.restrict({ allow })` is applied in the Agent's own scope key, every non-MCP tool stays in the allow list, and it is recomputed on `agent/created` and on every `agent/pre-step` — so `/mcp only`, pins, the injection mode and per-tool switches still take effect on the next step.
+- **DSH 0.3.0 support (per-Agent tool restriction)**: 0.3.0 dropped the registration-time `when` gate and `tools.resolve()`, so on-demand `search`-mode injection is implemented in `lib/agent-tool-view.js` with `tools.restrict({ allow })` in the Agent's own scope key; every non-MCP tool stays in the allow list, and the list is recomputed on `agent/created`, on `agent/pre-step`, and **after every session event** — so `/mcp only`, pins, the injection mode, per-tool switches and a freshly searched tool all take effect on the next step.
   - It also removes a subtler problem: tools registered before the plugin loaded no longer need per-step filtering on 0.3.0 — the allow list excludes them by construction.
-  - The diagnosis line gains `view=<n>a/<n>r` (Agents tracked / restrictions in force) and `viewError=`; the Settings page and `mcp_tool_search`'s list reply (including an empty list) show it, so it is obvious whether the mechanism is installed and whether it is failing. A search miss keeps its existing answer, which lists the mounted servers.
-  - Tests: 7 cases in `test/agent-tool-view.test.mjs` — the waterfall must call `next()`, a throwing scope factory never breaks the turn, widening lifts before re-restricting, a rejected re-install is not counted, non-MCP tools are always kept, dispose lifts exactly once per Agent, and `agent/created` does not bail the chain.
+  - The diagnosis line gains `view=<n>a/<n>r` (Agents tracked / restrictions in force) and `viewError=`; the Settings page and `mcp_tool_search`'s list reply (including an empty list) show it. A search miss keeps its existing answer, which lists the mounted servers.
+  - Tests: 10 cases in `test/agent-tool-view.test.mjs` — the waterfall must call `next()`, a throwing scope factory never breaks the turn, widening lifts before re-restricting, a rejected re-install is not counted, non-MCP tools are always kept, dispose lifts exactly once per Agent, `agent/created` does not bail the chain, admission receives an execution-shaped context, a session event refreshes before the next capture, and an unchanged allow list never re-installs.
 
 ### Fixed
 
-- `tools.schemas()` was replaced by `getAll()` in 0.3.0: both collapse into `toolDefinitions()`, working on 0.2.x and 0.3.0.
+- **Managed servers never mounted on 0.3.0 (issue #33)**: `ctx.tools.schemas()` was replaced by `getAll()` on 0.3.0, and `serverHasTools()` is evaluated **before** `reconcileMount()` calls `mount()`, so the throw was swallowed by `serialize()` — every managed server silently stayed down and the page reported `this.ctx.tools.schemas is not a function`. Both collapse into `toolDefinitions()` (`getAll()` first, `schemas()` fallback) and `adopt` / `declaredView` / `serverHasTools` / `view` / `toolSnapshot` all go through it.
+- **A tool matched by `mcp_tool_search` became callable one step late**: 0.3.0 captures a step's tool list before the `agent/pre-step` waterfall, so recomputing the restriction only there pushed a tool searched in this step to the step after next. The restriction is now recomputed after **every session event**, restoring "search once, call it on the next step".
+- **`/mcp only` had no effect on 0.3.0**: the per-Agent view handed the bare Agent to the admission predicate as if it were a tool-execution context, so `context.agent?.id` was undefined and the Session scope row was skipped silently. It now passes `{ agent }` (`Agent.id` is the SessionId).
 - `ctx.root` is an injected service on 0.3.0: the WeakMap key is the already-injected `ctx.tools` (server-name dedupe).
-- `package.json` declares an `engines.dsh` range and updates `dsh.supported`, so the version gate can now reject unsupported combinations.
+- `package.json` declares an `engines.dsh` range and updates `dsh.supported`, so the version gate can reject unsupported combinations.
+
+### Known trade-off (issue #34)
+
+- 0.3.0 records changes to the model-visible tool set as `developer/message` events (`tool-addition` / `tool-removal`). `search` mode saves tokens by changing a restriction mask, so hot-set and mount changes still produce those messages; in a very long context, withdrawing many tools at once leaves a small chance the upstream returns an empty turn. This is the trade-off under the current core API and goes away once the core offers "tool-set changes do not enter the conversation history" or native deferred tools.
+
 ## [1.17.1] - 2026-12-13
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3`**

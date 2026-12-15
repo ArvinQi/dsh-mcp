@@ -12,34 +12,29 @@
 - **支持版本**：**dsh `0.3.0-rc.1` / `0.2.2-rc.3`** —— 1.18.0 起两条线同时支持（0.3.0 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门），最新版本在 `0.3.0-rc.1` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
-## [1.18.1] - 2026-12-15
-
-- **支持版本**：**dsh `0.3.0-rc.1`**（`0.2.2-rc.3` 继续支持）
-
-### 修复
-
-- **`mcp_tool_search` 命中的工具要晚一步才可调用（0.3.0）**：0.3.0 在 `agent/pre-step` 之前就 `ToolStep.capture()` 了本步的工具列表，只在 pre-step 里重算 per-Agent 限制时，"本步搜到"的工具会落到再下一步才出现。改为在**每次 session 事件之后**重算（追加事件是同步派发的，且发生在下一步取样之前），恢复 0.2.x 的"搜到 → 下一步就能调"。
-- **`/mcp only` 在 0.3.0 上不生效**：per-Agent 视图把 Agent 直接当 execution context 传给 admission，`context.agent?.id` 取不到，Session 作用域被静默跳过；改为传 `{ agent }`（`Agent.id` 本身就是 SessionId）。
-
-### 内部
-
-- 新增「白名单没变就不重装」比较：每次 session 事件都会重算，但只有真正变化时才动 registry，避免工具列表无谓抖动影响 prompt cache。
-## [1.18.0] - 2026-12-14
+## [1.18.0] - 2026-12-15
 
 - **支持版本**：**dsh `0.3.0-rc.1`**（同一份代码继续支持 `0.2.2-rc.3`，按核心能力自动选路）
 
 ### 新增
 
-- **支持 DSH 0.3.0**：0.3.0 移除了注册期的 `when` 门控与 `tools.resolve()`，`search` 模式的按需注入改由 **per-Agent 工具限制**（`lib/agent-tool-view.js`）实现——在 Agent 自己的作用域键上 `tools.restrict({ allow })`，白名单里始终保留非 MCP 工具；`agent/created` 与每个 `agent/pre-step` 重算，所以 `/mcp only`、固定（pin）、注入模式、单工具开关照旧在下一步生效。
+- **支持 DSH 0.3.0（per-Agent 工具限制）**：0.3.0 移除了注册期的 `when` 门控与 `tools.resolve()`，`search` 模式的按需注入改由 `lib/agent-tool-view.js` 实现——在 Agent 自己的作用域键上 `tools.restrict({ allow })`，白名单里始终保留非 MCP 工具；重算挂在 `agent/created`、`agent/pre-step` 与**每次 session 事件之后**，所以 `/mcp only`、固定（pin）、注入模式、单工具开关，以及刚搜到的工具都在下一步生效。
   - 顺带解决一个更隐蔽的问题：0.3.0 里插件启用前就已注册的 MCP 工具不需要再"按步过滤"，`allow` 白名单天然把它们排除在外。
   - 诊断行新增 `view=<n>a/<n>r`（已跟踪 Agent 数 / 已装限制数）与 `viewError=`：设置页与 `mcp_tool_search` 的清单答复（含清单为空时）都能直接看出这套机制是否装上、有没有报错；检索未命中的答复仍按原有口径列出已挂载服务器。
-  - 测试：`test/agent-tool-view.test.mjs` 7 条——waterfall 必须 `next()`（否则整轮 `decision.kind` 崩）、scope 工厂抛错不拖垮回合、放宽时先 lift 再 restrict、重装失败不计数、非 MCP 工具始终保留、dispose 每条限制只释放一次、`agent/created` 不打断事件链。
+  - 测试：`test/agent-tool-view.test.mjs` 10 条——waterfall 必须 `next()`（否则整轮 `decision.kind` 崩）、scope 工厂抛错不拖垮回合、放宽时先 lift 再 restrict、重装失败不计数、非 MCP 工具始终保留、dispose 每条限制只释放一次、`agent/created` 不打断事件链、admission 必须收到 execution 形状的 context、session 事件后立刻重算、白名单没变不重装。
 
 ### 修复
 
-- `tools.schemas()` 在 0.3.0 被 `getAll()` 取代：收敛成 `toolDefinitions()`，0.2.x / 0.3.0 双版本可用。
+- **托管服务器在 0.3.0 上根本不挂载（issue #33）**：`ctx.tools.schemas()` 在 0.3.0 已被 `getAll()` 取代，而 `serverHasTools()` 在 `reconcileMount()` 调 `mount()` **之前**就会求值，异常又被 `serialize()` 吞掉，于是所有被托管的服务器静默不启动、页面报 `this.ctx.tools.schemas is not a function`。现在收敛到 `toolDefinitions()`（`getAll()` 优先、`schemas()` 兜底），`adopt` / `declaredView` / `serverHasTools` / `view` / `toolSnapshot` 五处全部走它。
+- **`mcp_tool_search` 命中的工具要晚一步才可调用**：0.3.0 在 `agent/pre-step` 之前就 `ToolStep.capture()` 了本步的工具列表，只在 pre-step 里重算 per-Agent 限制时，"本步搜到"的工具会落到再下一步才出现。改为在**每次 session 事件之后**重算（追加事件同步派发，且发生在下一步取样之前），恢复 0.2.x 的"搜到 → 下一步就能调"。
+- **`/mcp only` 在 0.3.0 上不生效**：per-Agent 视图把 Agent 直接当 execution context 传给 admission，`context.agent?.id` 取不到，Session 作用域被静默跳过；改为传 `{ agent }`（`Agent.id` 本身就是 SessionId）。
 - `ctx.root` 在 0.3.0 是需要 `inject` 的服务：改用已注入的 `ctx.tools` 作 WeakMap 键（server 名去重）。
 - `package.json` 增加 `engines.dsh` 范围并更新 `dsh.supported`，此后版本闸门可以拦截不兼容组合。
+
+### 已知取舍（issue #34）
+
+- 0.3.0 会把"模型可见工具集的变化"写成会话里的 `developer/message`（`tool-addition` / `tool-removal`）。1.18.0 的 `search` 模式靠限制掩码的变化来省 token，因此热集合与挂载状态变化时同样会产生这类消息；在超长上下文里一次撤掉较多工具，上游有极小概率返回空轮。这是当前核心能力下的取舍，等核心提供"工具集变更不进入对话历史"或原生 deferred tools 之后可以移除。
+
 ## [1.17.1] - 2026-12-13
 
 - **支持版本**：**dsh `0.2.2-rc.3`**（本版在 `0.2.2-rc.5` 上开发与实测）

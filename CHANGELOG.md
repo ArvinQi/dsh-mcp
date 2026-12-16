@@ -12,6 +12,14 @@
 - **支持版本**：**dsh `0.3.0-rc.1` / `0.2.2-rc.3`** —— 1.18.0 起两条线同时支持（0.3.0 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门），最新版本在 `0.3.0-rc.1` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [Unreleased]
+
+### 修复
+
+- **0.3.0-rc.2：per-Agent 工具视图的 allow 白名单漏掉 preset 作用域工具，bash/read/write/web_* 被屏蔽（issue #35）**：0.3.0 上 `tools.names().restrictable` 从 Agent scope 只列出宿主级工具——preset 层的 bash/read/write/web_* 一概不在其中，于是按它构造的 `allow` 白名单把这些核心工具一并掩掉了（只剩 13 个宿主级工具）。
+  - 改为 **deny 列表**：`tools.restrict({ deny })` 只列出「未通过 `admits` 的 `mcp__*` 工具」，不再枚举非 MCP 工具；非 MCP 工具因此永远不受影响。MCP 名字从 `tools.names().restrictable` 与插件自己的 `toolSnapshot()` 合并而来（`installAgentToolView` 新增 `mcpToolNames` 选项），避免 scope 看不到的名字漏进 deny。
+  - `test/agent-tool-view.test.mjs` 按 deny 语义重写，并新增 #35 的回归：restrictable 里没有 bash/read/write 时，deny 列表仍只含 MCP 名字，核心工具一个都不会被列上。
+
 ## [1.18.0] - 2026-12-15
 
 - **支持版本**：**dsh `0.3.0-rc.1`**（同一份代码继续支持 `0.2.2-rc.3`，按核心能力自动选路）

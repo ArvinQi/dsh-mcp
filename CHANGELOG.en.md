@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [Unreleased]
+
+### Fixed
+
+- **0.3.0-rc.2: the per-Agent tool view's allow whitelist missed preset-scope tools, masking bash/read/write/web_* (issue #35)**: on 0.3.0, `tools.names().restrictable` from an Agent scope lists only host-level tools — the preset layer (bash, read, write, web_*) is absent — so an `allow` whitelist built from it masked those core tools too (13 host-level tools were left).
+  - Switched to a **deny list**: `tools.restrict({ deny })` names only the `mcp__*` tools `admits` rejects and never enumerates a non-MCP tool, so core tools cannot be affected. MCP names are merged from `tools.names().restrictable` and the plugin's own `toolSnapshot()` (`installAgentToolView` gained an `mcpToolNames` option) so nothing the scope cannot see is left out of the deny list.
+  - `test/agent-tool-view.test.mjs` rewritten for deny semantics, plus an issue-#35 regression: with bash/read/write absent from `restrictable`, the deny list still holds only MCP names and no core tool is listed.
+
 ## [1.18.0] - 2026-12-15
 
 - **Supported DSH version**: **dsh `0.3.0-rc.1`** (the same build keeps working on `0.2.2-rc.3`; the seam is chosen from the core capabilities)

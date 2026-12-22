@@ -220,6 +220,32 @@ test("a machine-wide layer can disable a row the profile declared", () => {
 	}
 });
 
+test("separate MCP inserts retain their enabled state across a patch override", () => {
+	const fixture = fixtureHome(`- insert:
+    - id: mcp-one
+      name: '@deepseek-ai/dsh-mcp-client'
+      config: { serverName: one, transport: stdio, command: one }
+- insert:
+    - id: mcp-two
+      name: '@deepseek-ai/dsh-mcp-client'
+      config: { serverName: two, transport: stdio, command: two }
+`, "- id: mcp-one\n  disabled: true\n");
+	try {
+		const read = readDeclaredServers(fixture.ctx);
+		assert.deepEqual(read.warnings, []);
+		assert.deepEqual(read.servers.map(({ serverName, enabled }) => [serverName, enabled]), [
+			["one", false],
+			["two", true]
+		]);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
+test("a non-array patch is rejected regardless of the host YAML dialect", () => {
+	assert.throws(() => parseDeclaredRows("insert: []"), /top-level YAML array/);
+});
+
 test("resolvePatchLayers falls back to the machine-wide home layer", () => {
 	const bare = { get() { return void 0; } };
 	const layers = resolvePatchLayers(bare);

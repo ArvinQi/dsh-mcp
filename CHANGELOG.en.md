@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
+## [1.18.2] - 2026-12-22
+
+- **Supported DSH version**: **dsh `0.2.2-rc.3` / `0.3.0-rc.4`**
+
+### Fixed
+
+- **On DSH 0.3.0-rc.4 / Cordis Include 1.2.1, MCP servers declared in `insert` blocks do not show up on the Settings page (PR #36, contributor @BaoHao-JIA)**: include 1.2.1 no longer exports `entryListSchema`, so `parsePatchArray()` throws; and even when parsing succeeds, the new `applyEntryPatches()` returns `{ data, index }` instead of an array, so iterating the result fails.
+  - Parsing now prefers the host dialect `parseEntryYaml` (falling back to the legacy `entryListSchema`), and the `applyEntryPatches` result is normalised to an entry array (legacy arrays and the new `data` shape both supported).
+  - `test/cordis-servers.test.mjs` adds multiple-insert, cross-layer `disabled` override and non-array document cases; on the 0.3.0-rc.4 host modules it goes from 2/12 passing to 14/14.
+
 ## [1.18.1] - 2026-12-16
 
 - **Supported DSH version**: **dsh `0.2.2-rc.3` / `0.3.0-rc.2`**

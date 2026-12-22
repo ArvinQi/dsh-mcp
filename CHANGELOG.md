@@ -12,6 +12,16 @@
 - **支持版本**：**dsh `0.3.0-rc.1` / `0.2.2-rc.3`** —— 1.18.0 起两条线同时支持（0.3.0 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门），最新版本在 `0.3.0-rc.1` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
+## [1.18.2] - 2026-12-22
+
+- **支持版本**：**dsh `0.2.2-rc.3` / `0.3.0-rc.4`**（按核心能力自动选路）
+
+### 修复
+
+- **DSH 0.3.0-rc.4 / Cordis Include 1.2.1 下，用 `insert` 块声明的 MCP 服务器在设置页读不出来（PR #36，贡献者 @BaoHao-JIA）**：include 1.2.1 不再导出 `entryListSchema`，`parsePatchArray()` 因此抛错；即使解析成功，新版 `applyEntryPatches()` 也改成了返回 `{ data, index }` 而不是数组，直接迭代会失败。
+  - 解析优先用宿主方言 `parseEntryYaml`（缺失时回退旧的 `entryListSchema`），`applyEntryPatches` 的返回值归一为条目数组（兼容旧数组与新 `data` 形状）。
+  - `test/cordis-servers.test.mjs` 新增多条 `insert`、跨层 `disabled` 覆盖、非数组文档等用例；在 0.3.0-rc.4 宿主模块上从 2/12 通过变为 14/14 通过。
+
 ## [1.18.1] - 2026-12-16
 
 - **支持版本**：**dsh `0.2.2-rc.3` / `0.3.0-rc.2`**（按核心能力自动选路）

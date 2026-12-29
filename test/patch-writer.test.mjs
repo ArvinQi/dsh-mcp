@@ -3,8 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import * as yaml from "js-yaml";
-import { applyEntryPatches, entryListSchema } from "@deepseek-ai/cordis-plugin-include";
+import { applyEntryPatches, parseEntryYaml } from "@deepseek-ai/cordis-plugin-include";
 import { BACKUP_SUFFIX, managedIds, writeManagedIds } from "../lib/patch-writer.js";
 
 /** A patch file with two declared rows. */
@@ -31,8 +30,9 @@ function fixture(text) {
 
 /** Apply the file's own patch list the way the Loader does. */
 function effectiveRows(path) {
-	const patches = yaml.load(readFileSync(path, "utf8"), { schema: entryListSchema });
-	return applyEntryPatches([], patches, () => {});
+	const patches = parseEntryYaml(readFileSync(path, "utf8"));
+	const result = applyEntryPatches([], patches, () => {});
+	return Array.isArray(result) ? result : result.data;
 }
 
 test("the managed block disables the declared row and keeps a backup", () => {
@@ -89,12 +89,12 @@ test("a comments-only file with [] stays a valid array through add and remove", 
 	try {
 		writeManagedIds(f.path, ["mcp-web"]);
 		const withBlock = readFileSync(f.path, "utf8");
-		assert.ok(Array.isArray(yaml.load(withBlock, { schema: entryListSchema })), "the file stays a patch list");
+		assert.ok(Array.isArray(parseEntryYaml(withBlock)), "the file stays a patch list");
 		assert.equal(withBlock.includes("# 我的 patch 层"), true, "the user's comment survives");
 		assert.deepEqual(managedIds(f.path), ["mcp-web"]);
 		writeManagedIds(f.path, []);
 		const restored = readFileSync(f.path, "utf8");
-		assert.ok(Array.isArray(yaml.load(restored, { schema: entryListSchema })), "removing the block leaves a valid list");
+		assert.ok(Array.isArray(parseEntryYaml(restored)), "removing the block leaves a valid list");
 		assert.equal(restored.includes("[]"), true, "an empty layer keeps its empty-array literal");
 	} finally {
 		f.cleanup();
@@ -109,7 +109,7 @@ test("a patch file that does not exist yet is created valid, with no backup", ()
 		assert.equal(result.changed, true);
 		assert.equal(result.backupPath, undefined, "nothing to back up on a new file");
 		const text = readFileSync(f.path, "utf8");
-		assert.ok(Array.isArray(yaml.load(text, { schema: entryListSchema })));
+		assert.ok(Array.isArray(parseEntryYaml(text)));
 		assert.deepEqual(managedIds(f.path), ["mcp-web"]);
 		assert.equal(existsSync(`${f.path}${BACKUP_SUFFIX}`), false);
 	} finally {

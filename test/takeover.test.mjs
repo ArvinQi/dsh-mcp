@@ -74,12 +74,21 @@ async function bootManager(options = {}) {
 	});
 	const table = tableFor(records);
 	const envTable = tableFor(envRecords);
+	const auxTables = new Map();
 	const schemas = () => [
 		...(options.externalTools ?? []).map((name) => ({ name })),
 		...registered.map((name) => ({ name }))
 	];
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: (name) => name === "global_env" ? envTable : table, close: async () => {} }) });
+	root.provide("storageDomain", { open: async () => ({
+		table: (name) => {
+			if (name === "servers") return table;
+			if (name === "global_env") return envTable;
+			if (!auxTables.has(name)) auxTables.set(name, tableFor(new Map()));
+			return auxTables.get(name);
+		},
+		close: async () => {}
+	}) });
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", {
 		register: (definition) => {
@@ -94,7 +103,7 @@ async function bootManager(options = {}) {
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 2e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	await service.list();
 	return {
 		service,
@@ -256,14 +265,23 @@ test("a declaration the composition cannot authenticate reads as failed and need
 		put: async () => {},
 		delete: async () => {}
 	};
+	const auxTables = new Map();
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: (name) => name === "global_env" ? envTable : serversTable, close: async () => {} }) });
+	root.provide("storageDomain", { open: async () => ({
+		table: (name) => {
+			if (name === "servers") return serversTable;
+			if (name === "global_env") return envTable;
+			if (!auxTables.has(name)) auxTables.set(name, { get: () => undefined, entries: () => new Map().entries(), keys: () => new Map().keys(), put: async () => {}, delete: async () => false });
+			return auxTables.get(name);
+		},
+		close: async () => {}
+	}) });
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", { register: () => () => {}, schemas: () => [] });
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 1e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	try {
 		const listed = await service.list();
 		const oauthish = listed.servers.find((server) => server.serverName === "oauthish");
@@ -296,14 +314,22 @@ test("a declaration without an id cannot be taken over", async () => {
 		put: async (key, value) => { records.set(key, value); },
 		delete: async (key) => records.delete(key)
 	};
+	const auxTables = new Map();
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: () => table, close: async () => {} }) });
+	root.provide("storageDomain", { open: async () => ({
+		table: (name) => {
+			if (name === "servers") return table;
+			if (!auxTables.has(name)) auxTables.set(name, { get: () => undefined, entries: () => new Map().entries(), keys: () => new Map().keys(), put: async () => {}, delete: async () => false });
+			return auxTables.get(name);
+		},
+		close: async () => {}
+	}) });
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", { register: () => () => {}, schemas: () => [] });
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 1e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	try {
 		await service.list();
 		const result = await service.adopt({ serverName: "noid" });

@@ -2,7 +2,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=en)](https://dshfind.com/en/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **Supported DSH version**: `dsh 0.3.0-rc.1` / `0.2.2-rc.3` — from 1.18.0 both lines are supported: 0.3.0 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`), and the latest release is developed and verified on `0.3.0-rc.1`, declared in `package.json` → `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+> **Supported DSH version**: `dsh 0.4.0-rc.1` (current verified version; the same build keeps supporting `0.3.x` and `0.2.2-rc.3`, declared in `package.json` → `engines.dsh` / `dsh.supported`). DSH 0.3/0.4 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`); 0.4 installs it through the Agent's own `agent.ctx` and collects that Agent's MCP tools with the public `tools.getAll(agent)`, instead of the now-private `tools.names()`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 
 ![Settings preview](static/snapshot.en.webp)
 
@@ -29,7 +29,7 @@
 - **Pinning (1.16.0)**: a "Pin / Pinned" text button at the end of each tool row pins or unpins it. Pinning means **always visible**: the tool stays in the model's set even in `search` mode, so no lookup is needed. The "Pinned tools" block above the list groups pins by server and can remove one, **unpin a whole MCP**, or clear everything; "Pinned only" narrows the list
 - **Bulk tool toggling (1.16.0)**: click a tool name to toggle whether it is injected, or **press and drag across rows** to flip a run of tools to the same state (taken from the row you pressed on); the change is submitted once on release, and disabled tools are struck through
 - **In-list search (1.16.0)**: the box above the list filters by server / tool name / description / alias and auto-expands the matching cards; same-family servers (≥70% shared tools) are flagged on the card meta row as "shares N tools with X"
-- **Zero npm dependencies**: plugs into DeepSeek Harness internals, install and go
+- **Small dependency footprint**: only two runtime npm dependencies (`@modelcontextprotocol/client` and `zod`); DSH host modules come from the running installation
 - **OAuth authentication**: for `streamable-http` servers using MCP OAuth (authorization-code + PKCE), the server card has an **Authorize** button and the **Host opens the system browser** for the login; the page then polls the authorization status every 5 seconds. Tokens and OAuth client info are persisted in the credentials document; when the access token expires the SDK **renews it silently** with the stored refresh token (no interruption, no browser), and only a revoked/expired refresh token needs re-authorization. **Before you authorize it only says "authorizing"; a real failure reports its reason**. **Path-based issuers are supported** (Appwrite's `/v1/oauth2/console`, Keycloak's `/realms/<realm>`, …): both discovery and the token exchange keep the issuer's full path instead of degrading to the site root (which makes `.well-known` answer 404 and leaves a completed authorization without stored tokens)
 - **HTTPS verified against the system trust store by default**: intranet/corporate CAs (roots installed in the OS keychain) no longer need `NODE_OPTIONS=--use-system-ca` on `dsh web`; the plugin merges the OS store into Node's default root store at startup
 - **Three install paths**: npm / GitHub git source / local link; bilingual UI and docs
@@ -68,7 +68,7 @@ Migrated and merged from uncommitted MCP work in the `deepseek-harness` reposito
   so no in-box package modification is required.
 - **Declared servers are read too** (host, `lib/cordis-servers.js`): `@deepseek-ai/dsh-mcp-client` rows
   declared in the patch layers are listed read-only on the Settings page (see below).
-- Zero npm runtime dependencies (`@deepseek-ai/*` resolve from the DSH profiles module fallback).
+- Only two runtime npm dependencies (`@modelcontextprotocol/client` and `zod`); DSH host modules come from the running installation.
 
 ### Declared servers (`cordis.patch.yml`) and precedence
 
@@ -138,7 +138,7 @@ The page has one implementation and two seats:
 
 ```
 dsh-mcp/
-├── package.json          name=dsh-mcp; dsh.bundle (auto-registration) and dsh.client declarations; zero npm dependencies
+├── package.json          name=dsh-mcp; dsh.bundle (auto-registration) and dsh.client declarations
 ├── cordis.patch.yml      bundle patch: inserts the plugin row (id/name = dsh-mcp) on install
 ├── lib/
 │   ├── index.js          host half (McpManagerService, built from mcp-manager)
@@ -153,21 +153,23 @@ dsh-mcp/
 │   ├── transport.js      vendored transport factory (from mcp-client/src/transport.ts)
 │   └── client.js         browser half (esbuild bundle, ModuleLoader wire format)
 ├── src/client/           browser half source (TSX + CSS Modules + local types + remote-contribution)
-└── scripts/build.mjs     build script (esbuild resolved from a DSH checkout, see below)
+└── scripts/build.mjs     build script (esbuild is a dev dependency, see below)
 ```
 
 ## Build
 
 ```sh
-node scripts/build.mjs
+npm install
+npm run build
 ```
 
-- esbuild is resolved from a DSH source checkout: `$DSH_SOURCE`, or `~/.dsh/source/current` when unset.
-- Runtime dependencies (`@deepseek-ai/*`, `zod`, `@modelcontextprotocol/sdk`) are not installed as npm packages;
-  they resolve from `$DSH_HOME/profiles/node_modules` (DSH profiles module fallback, `$DSH_HOME` defaults to `~/.dsh`);
-  the build points `nodePaths` at the same directory.
+- `npm install` installs the runtime dependencies and `devDependencies.esbuild`; no DSH source checkout is needed.
+  Existing setups may still set `DSH_SOURCE` to a checkout containing esbuild as a fallback.
+- `@deepseek-ai/*` host modules come from the DSH installation, while `zod` / `@modelcontextprotocol/client`
+  come from this package's dependencies. The client build keeps only DSH platform modules external and bundles the rest into `lib/client.js`.
 - CSS Modules are handled by an esbuild onLoad plugin: styles are injected into a
-  `<style data-plugin="dsh-mcp" data-file="…">` tag, and the module default-exports an identity class-name map.
+  `<style data-plugin="dsh-mcp" data-file="…">` tag, and the module default-exports a namespaced class-name map.
+  Stylesheet line endings are normalized so Windows and Linux builds do not drift.
 
 ## Test
 

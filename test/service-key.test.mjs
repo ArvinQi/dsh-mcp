@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const HOST = readFileSync(join(ROOT, "lib/index.js"), "utf8");
-const CLIENT = readFileSync(join(ROOT, "src/client/remote-contribution.js"), "utf8");
+const read = (relative) => readFileSync(join(ROOT, relative), "utf8").replace(/\r\n?/g, "\n");
+const HOST = read("lib/index.js");
+const CLIENT = read("src/client/remote-contribution.js");
 
 /** The host's declared `super(ctx, serviceKey, { namespace })`, when explicit. */
 function hostBinding() {

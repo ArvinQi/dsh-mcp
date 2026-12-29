@@ -46,3 +46,31 @@ test("unknown keys fall back to the zh template verbatim", () => {
 	assert.equal(hostText(enCtx, "doesNotExist"), "");
 	assert.equal(hostText(zhCtx, "doesNotExist"), "");
 });
+
+/** DSH 0.4 `settings` is SettingsForms: describe() projects form values, no .get(). */
+function ctxWithForms(ns, value) {
+	return {
+		get(name) {
+			return name === "settings"
+				? { describe(opts) { return [{ ns, value }, { ns: "other", value: { preference: "en" } }]; } }
+				: void 0;
+		}
+	};
+}
+
+test("hostLocale reads the locale settings form on DSH 0.4 (settings.describe)", () => {
+	assert.equal(hostLocale(ctxWithForms("locale", { preference: "en" })), "en");
+	assert.equal(hostLocale(ctxWithForms("locale", { preference: "zh" })), "zh");
+	assert.equal(hostLocale(ctxWithForms("include:locale", { preference: "en" })), "en");
+	assert.match(hostText(ctxWithForms("locale", { preference: "en" }), "toolSearchDesc"), /Search the enabled MCP tools/);
+});
+
+test("hostLocale falls back to zh when the 0.4 form read fails or has no locale entry", () => {
+	const bareForms = { get(name) { return name === "settings" ? { describe() { return []; } } : void 0; } };
+	assert.equal(hostLocale(bareForms), "zh");
+	const noPreference = { get(name) { return name === "settings" ? { describe() { return [{ ns: "locale", value: {} }]; } } : void 0; } };
+	assert.equal(hostLocale(noPreference), "zh");
+	const throwing = { get(name) { return name === "settings" ? { describe() { throw new Error("detached"); } } : void 0; } };
+	assert.equal(hostLocale(throwing), "zh");
+	assert.equal(hostLocale(ctxWithForms("not-locale", { preference: "en" })), "zh");
+});

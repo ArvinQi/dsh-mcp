@@ -92,11 +92,21 @@ async function boot(options) {
 	const serverTable = tableFor(records);
 	const envTable = tableFor(envRecords);
 	const root = new Context();
+	const sideTables = new Map();
 	root.provide("storageDomain", {
-		open: async () => ({
-			table: (name) => name === "global_env" ? envTable : serverTable,
-			close: async () => {}
-		})
+		open: async (spec) => {
+			const domainName = typeof spec === "string" ? spec : spec?.name;
+			return {
+				table: (name) => {
+					if (domainName === "mcp_servers" && name === "servers") return serverTable;
+					if (domainName === "mcp_servers" && name === "global_env") return envTable;
+					const key = `${domainName}/${name}`;
+					if (!sideTables.has(key)) sideTables.set(key, new Map());
+					return tableFor(sideTables.get(key));
+				},
+				close: async () => {}
+			};
+		}
 	});
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", {
@@ -112,7 +122,7 @@ async function boot(options) {
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 5e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	await service.list();
 	return {
 		service,

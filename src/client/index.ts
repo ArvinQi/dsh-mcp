@@ -207,7 +207,7 @@ export const NS = 'settings.mcp'
 /**
  * Services required by the Settings registration and the Remote mount. The
  * `mcpManager` Remote namespace is NOT injected: this standalone plugin mounts
- * the contribution itself in `apply`, so waiting for `remote.mcpManager` here
+ * the contribution itself in `apply`, so waiting for `remote:mcpManager` here
  * would deadlock against its own mount.
  */
 export const inject = ['slots', 'locale', 'remote']
@@ -260,12 +260,14 @@ export async function apply(ctx: Context): Promise<void> {
   const t = ctx.locale.bind(NS)
 
   // The mcpManager namespace is self-mounted by $mount above, so injecting
-  // `remote.mcpManager` would deadlock this plugin's own activation. Read the
+  // `remote:mcpManager` would deadlock this plugin's own activation. Read the
   // provided service through the global service store instead of the ctx
   // property proxy, which would demand an inject declaration.
-  const manager = ctx.get('remote.mcpManager') as McpManagerRemote | undefined
+  // DSH >= 0.4 keys associated Remote services as `remote:<namespace>` (`:` form;
+  // the legacy dotted key is only a transitional compatibility alias).
+  const manager = ctx.get('remote:mcpManager') as McpManagerRemote | undefined
   if (manager === undefined) {
-    throw new Error('dsh-mcp: remote.mcpManager namespace is not mounted after $mount')
+    throw new Error('dsh-mcp: remote:mcpManager namespace is not mounted after $mount')
   }
 
   /**

@@ -122,7 +122,22 @@ async function bootManager() {
 	};
 	const envTable = { ...table, entries: () => new Map().entries(), keys: () => new Map().keys(), get: () => undefined };
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: (name) => name === "global_env" ? envTable : table, close: async () => {} }) });
+	const sideTables = new Map();
+	const openDomain = async (spec) => {
+		const domainName = typeof spec === "string" ? spec : spec?.name;
+		return {
+			table: (name) => {
+				if (domainName === "mcp_servers" && name === "servers") return table;
+				if (domainName === "mcp_servers" && name === "global_env") return envTable;
+				const key = `${domainName}/${name}`;
+				if (!sideTables.has(key)) sideTables.set(key, new Map());
+				const map = sideTables.get(key);
+				return { get: (k) => map.get(k), entries: () => map.entries(), keys: () => map.keys(), put: async (k, v) => { map.set(k, v); }, delete: async (k) => map.delete(k) };
+			},
+			close: async () => {}
+		};
+	};
+	root.provide("storageDomain", { open: openDomain });
 	root.provide("credentials", {
 		describe: async (ref) => ({ configured: secrets.has(ref) }),
 		resolve: async (ref) => secrets.has(ref) ? { value: secrets.get(ref) } : undefined,
@@ -133,7 +148,7 @@ async function bootManager() {
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 2e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	// The Host opens the authorization page itself; the suite records the URLs
 	// instead of spawning a real browser.
 	const opened = [];

@@ -2,7 +2,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=en)](https://dshfind.com/en/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **Supported DSH version**: `dsh 0.3.0-rc.1` / `0.2.2-rc.3` — from 1.18.0 both lines are supported: 0.3.0 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`), and the latest release is developed and verified on `0.3.0-rc.1`, declared in `package.json` → `dsh.supported`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+> **Supported DSH version**: `dsh 0.4.0-rc.1` / `0.3.x` / `0.2.2-rc.3` — 0.3 and 0.4 reproduce the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`), while 0.2.x uses the registration-time `when` gate; 1.18.6 is adapted and verified on `0.4.0-rc.1` and declared in `package.json` → `dsh.supported` (`^0.2.2-rc.3 || ^0.3.0-rc.1 || ^0.4.0-rc.1`). When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 
 ![Settings preview](static/snapshot.en.webp)
 
@@ -67,7 +67,7 @@ Migrated and merged from uncommitted MCP work in the `deepseek-harness` reposito
 - **Remote self-mount**: the client half mounts the `mcpManager` Remote namespace itself via `ctx.remote.$mount()` in `apply()`,
   so no in-box package modification is required.
 - **Declared servers are read too** (host, `lib/cordis-servers.js`): `@deepseek-ai/dsh-mcp-client` rows
-  declared in the patch layers are listed read-only on the Settings page (see below).
+  (and DSH 0.4 `@deepseek-ai/dsh-mcp-manager/server` rows) declared in the patch layers are listed read-only on the Settings page (see below).
 - Zero npm runtime dependencies (`@deepseek-ai/*` resolve from the DSH profiles module fallback).
 
 ### Declared servers (`cordis.patch.yml`) and precedence

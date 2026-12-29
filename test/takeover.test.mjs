@@ -74,12 +74,27 @@ async function bootManager(options = {}) {
 	});
 	const table = tableFor(records);
 	const envTable = tableFor(envRecords);
+	const sideTables = new Map();
 	const schemas = () => [
 		...(options.externalTools ?? []).map((name) => ({ name })),
 		...registered.map((name) => ({ name }))
 	];
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: (name) => name === "global_env" ? envTable : table, close: async () => {} }) });
+	root.provide("storageDomain", {
+		open: async (spec) => {
+			const domainName = typeof spec === "string" ? spec : spec?.name;
+			return {
+				table: (name) => {
+					if (domainName === "mcp_servers" && name === "servers") return table;
+					if (domainName === "mcp_servers" && name === "global_env") return envTable;
+					const key = `${domainName}/${name}`;
+					if (!sideTables.has(key)) sideTables.set(key, new Map());
+					return tableFor(sideTables.get(key));
+				},
+				close: async () => {}
+			};
+		}
+	});
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", {
 		register: (definition) => {
@@ -94,7 +109,7 @@ async function bootManager(options = {}) {
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 2e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	await service.list();
 	return {
 		service,
@@ -257,13 +272,29 @@ test("a declaration the composition cannot authenticate reads as failed and need
 		delete: async () => {}
 	};
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: (name) => name === "global_env" ? envTable : serversTable, close: async () => {} }) });
+	const sideTables = new Map();
+	root.provide("storageDomain", {
+		open: async (spec) => {
+			const domainName = typeof spec === "string" ? spec : spec?.name;
+			return {
+				table: (name) => {
+					if (domainName === "mcp_servers" && name === "servers") return serversTable;
+					if (domainName === "mcp_servers" && name === "global_env") return envTable;
+					const key = `${domainName}/${name}`;
+					if (!sideTables.has(key)) sideTables.set(key, new Map());
+					const map = sideTables.get(key);
+					return { get: (k) => map.get(k), entries: () => map.entries(), keys: () => map.keys(), put: async (k, v) => { map.set(k, v); }, delete: async (k) => map.delete(k) };
+				},
+				close: async () => {}
+			};
+		}
+	});
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", { register: () => () => {}, schemas: () => [] });
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 1e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	try {
 		const listed = await service.list();
 		const oauthish = listed.servers.find((server) => server.serverName === "oauthish");
@@ -297,19 +328,34 @@ test("a declaration without an id cannot be taken over", async () => {
 		delete: async (key) => records.delete(key)
 	};
 	const root = new Context();
-	root.provide("storageDomain", { open: async () => ({ table: () => table, close: async () => {} }) });
+	root.provide("storageDomain", {
+		open: async (spec) => {
+			const domainName = typeof spec === "string" ? spec : spec?.name;
+			return {
+				table: (name) => (domainName === "mcp_servers" && name === "servers") ? table : {
+					get: () => void 0,
+					entries: () => [][Symbol.iterator](),
+					keys: () => [][Symbol.iterator](),
+					put: async () => {},
+					delete: async () => {}
+				},
+				close: async () => {}
+			};
+		}
+	});
 	root.provide("credentials", { describe: async () => ({ configured: false }), resolve: async () => undefined });
 	root.provide("tools", { register: () => () => {}, schemas: () => [] });
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 1e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	try {
 		await service.list();
 		const result = await service.adopt({ serverName: "noid" });
 		assert.equal(result.ok, false);
 		assert.equal(result.error.code, "MCP_ADOPT_NO_ID");
 	} finally {
+		await root.fiber.dispose();
 		rmSync(home, { recursive: true, force: true });
 	}
 });

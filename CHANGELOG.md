@@ -9,8 +9,30 @@
 
 ## 兼容性
 
-- **支持版本**：**dsh `0.3.0-rc.1` / `0.2.2-rc.3`** —— 1.18.0 起两条线同时支持（0.3.0 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门），最新版本在 `0.3.0-rc.1` 上开发与验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+- **支持版本**：**dsh `0.4.0-rc.1` / `0.3.x` / `0.2.2-rc.3`** —— 0.3 与 0.4 走 per-Agent 工具限制（`tools.restrict`），0.2.x 走注册期 `when` 闸门；1.18.6 在 `0.4.0-rc.1` 上适配并验证（`package.json` → `dsh.supported` 同步声明）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
+
+## [1.18.6] - 2026-12-29
+
+- **支持版本**：**dsh `0.4.0-rc.1`**（继续支持 `0.2.2-rc.3` / `0.3.x`，按核心能力自动选路）
+
+### 新增
+
+- **适配 DSH `0.4.0-rc.1`**：基于上游 1.18.2（per-Agent `tools.restrict` 工具视图 + `tools.getAll` 读取 + Include 1.2+/1.3 `parseEntryYaml` 方言）升级，`engines.dsh` 与 `dsh.supported` 同步声明为 `^0.2.2-rc.3 || ^0.3.0-rc.1 || ^0.4.0-rc.1`。
+- **识别 DSH 0.4 原生 `@deepseek-ai/dsh-mcp-manager/server` 行**：`MCP_CLIENT_ROW_NAMES` 纳入官方单服务器行，声明式服务器只读展示并避免同名 `serverName` 冲突。
+
+### 修复
+
+- **Cordis 4.3 下 per-Agent 工具视图未生效（`cannot get property "tools" without inject`）**：`createScope(ctx, agent)` 创建的子 fiber 未声明 `tools` 注入，直接读 `scope.ctx.tools` 会抛错并被捕获进 `lastError`，导致限制静默装不上。改为经 `scope.ctx.get("tools")` 读取绑定当前 scope 的 `tools` 服务（纯对象测试桩回退 `.tools`），在 DSH 0.4 真实 `ToolsService` + `dsh-scope` 上实测通过。
+- **客户端关联服务键迁移为冒号形式**：`ctx.get('remote.mcpManager')` 改为 `ctx.get('remote:mcpManager')`（遵循 0.4 `cordis-associate-colon` 升级指南）。
+- **宿主文案在 0.4 读取不到英文偏好**：0.4 的 `settings` 服务（`SettingsForms`）不再提供 `.get()`，`hostLocale` 在保留旧接口的同时增加 `settings.describe()` 表单投影读取 `locale` 偏好，失败回退中文。
+- **per-Agent 视图已安装时不再误报「准入未生效」警告**：`system-prompt/assemble` 不含工具列表时，已装 `agentToolView` 的情况记 `info` 说明由 `tools.restrict` 执行准入。
+- **本地目录（`link:`）安装时找不到 `@deepseek-ai/*`**：DSH 对链接目录插件只把 `peerDependencies` 中列出的包名路由到 DSH 自带模块；将宿主端全部 `@deepseek-ai/*` 导入、`dsh-scope` 与 `js-yaml` 声明进 `peerDependencies`（不放入 `dependencies`，避免 pnpm 从 npm 安装出第二份 Cordis），并加回归测试逐项核对所有宿主裸导入均已声明。
+
+### 检索与测试
+
+- 合入中文 glossary 覆盖率排序（`tool-search.js` 的 `expandTokens` / `matchableTokens` / `requiredCoverage`），保留上游 `strong`/`weak` 与防重复检索保护接口不变。
+- 新增 `test/agent-tool-view-dsh04.test.mjs`（针对真实 `ToolsService` + `createScope` 的集成测试）及上述 0.4 适配点的单元测试。
 
 ## [1.18.2] - 2026-12-22
 

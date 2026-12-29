@@ -74,6 +74,23 @@ test("agent/created installs a view for the new agent", () => {
 	assert.equal(restrictions.length, 1);
 });
 
+test("a Cordis scope context without tools in its fiber inject reads tools via ctx.get", () => {
+	const { ctx, listeners, restrictions } = makeCtx();
+	const cordisScopedCtx = {
+		get(name) { return name === "tools" ? ctx.tools : void 0; },
+		get tools() { throw new Error('cannot get property "tools" without inject'); }
+	};
+	const view = installAgentToolView(ctx, {
+		admits: () => false,
+		createScope: () => ({ ctx: cordisScopedCtx, dispose() {} })
+	});
+
+	listeners.get("agent/created")({ agent });
+	assert.equal(view.stats().lastError, undefined, "ctx.get must bypass the fiber inject proxy");
+	assert.equal(restrictions.length, 1);
+	assert.deepEqual(restrictions[0].deny, ["mcp__srv__tool"]);
+});
+
 /**
  * A core whose `restrict` records both the install and the lift, so a test can
  * assert the order the view manager uses.

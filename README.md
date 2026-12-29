@@ -4,7 +4,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=zh)](https://dshfind.com/zh/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **支持版本**：`dsh 0.3.0-rc.1` / `0.2.2-rc.3` —— 1.18.0 起两条线同时支持：0.3.0 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义，最新版本在 `0.3.0-rc.1` 上开发与验证，`package.json` → `dsh.supported` 同步声明。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+> **支持版本**：`dsh 0.4.0-rc.1` / `0.3.x` / `0.2.2-rc.3` —— 0.3 与 0.4 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义，0.2.x 用注册期 `when` 闸门；1.18.6 在 `0.4.0-rc.1` 上适配并验证，`package.json` → `dsh.supported` 同步声明（`^0.2.2-rc.3 || ^0.3.0-rc.1 || ^0.4.0-rc.1`）。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 
 ![设置页预览](static/snapshot.webp)
 
@@ -60,7 +60,7 @@
 - **Remote 自挂载**：client 半部在 `apply()` 里自行 `ctx.remote.$mount()` 挂载 `mcpManager`
   命名空间（原实现依赖 api-remotes 的 in-box 修改，独立版不再需要任何 in-box 包改动）。
 - **读取声明式服务器**（host，`lib/cordis-servers.js`）：把 patch 层里原生声明的
-  `@deepseek-ai/dsh-mcp-client` 行一并展示到设置页（只读，见下节）。
+  `@deepseek-ai/dsh-mcp-client` 行（以及 DSH 0.4 的 `@deepseek-ai/dsh-mcp-manager/server` 行）一并展示到设置页（只读，见下节）。
 
 ### 声明式服务器（`cordis.patch.yml`）与优先级
 

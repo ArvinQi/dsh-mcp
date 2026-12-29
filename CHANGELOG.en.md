@@ -9,8 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compatibility
 
-- **Supported DSH version**: **dsh `0.3.0-rc.1` / `0.2.2-rc.3`** — from 1.18.0 both lines are supported (0.3.0 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); the latest release is developed and verified on `0.3.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+- **Supported DSH version**: **dsh `0.4.0-rc.1` / `0.3.x` / `0.2.2-rc.3`** — 0.3 and 0.4 use the per-Agent restriction (`tools.restrict`), 0.2.x uses the registration-time `when` gate; 1.18.6 is adapted and verified on `0.4.0-rc.1` (declared in `package.json` → `dsh.supported`); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
+
+## [1.18.6] - 2026-12-29
+
+- **Supported DSH version**: **dsh `0.4.0-rc.1`** (continues to support `0.2.2-rc.3` / `0.3.x`, selected by core capability)
+
+### Added
+
+- **DSH `0.4.0-rc.1` support**: built on upstream 1.18.2 (per-Agent `tools.restrict` view + `tools.getAll` reads + Include 1.2+/1.3 `parseEntryYaml` dialect); `engines.dsh` and `dsh.supported` declare `^0.2.2-rc.3 || ^0.3.0-rc.1 || ^0.4.0-rc.1`.
+- **Reads DSH 0.4 native `@deepseek-ai/dsh-mcp-manager/server` rows**: `MCP_CLIENT_ROW_NAMES` includes the official per-server row so composition-declared servers appear read-only and their `serverName` is not collided with.
+
+### Fixed
+
+- **Per-Agent tool view silently not applied on Cordis 4.3 (`cannot get property "tools" without inject`)**: `createScope(ctx, agent)` mints a child fiber with no `tools` inject, so reading `scope.ctx.tools` threw and was swallowed into `lastError`, leaving no restriction installed. Read the service through `scope.ctx.get("tools")` (bound to the same scope context; plain-object test doubles fall back to `.tools`), verified against DSH 0.4's real `ToolsService` and `dsh-scope`.
+- **Client associated Remote service key migrated to colon form**: `ctx.get('remote.mcpManager')` → `ctx.get('remote:mcpManager')` (per the 0.4 `cordis-associate-colon` guide).
+- **Host copy always fell back to Chinese on 0.4**: `settings` on 0.4 (`SettingsForms`) no longer has `.get()`; `hostLocale` keeps the legacy branch and adds `settings.describe()` form projection for `locale` preference, falling back to Chinese on error.
+- **False "admission inactive" warning when per-Agent view is installed**: the `system-prompt/assemble` branch now logs `info` for the `agentToolView` path and only warns when neither admission mechanism is active.
+- **Linked-directory (`link:`) installs failing to find `@deepseek-ai/*`**: DSH's `routeLinked` only routes bare imports listed in the linked package's `peerDependencies` to DSH's own modules. Declare every host `@deepseek-ai/*` import, `dsh-scope` and `js-yaml` in `peerDependencies` (never `dependencies`, which would let pnpm install a second Cordis copy from npm) and add a regression test asserting every host bare import is declared.
+
+### Search and tests
+
+- Includes the CJK glossary coverage ranking from `tool-search.js` (`expandTokens` / `matchableTokens` / `requiredCoverage`) while keeping the upstream `strong`/`weak` and repeat-query guard contracts unchanged.
+- Adds `test/agent-tool-view-dsh04.test.mjs` (integration against real `ToolsService` + `createScope`) plus unit tests for each 0.4 adaptation point.
 
 ## [1.18.2] - 2026-12-22
 

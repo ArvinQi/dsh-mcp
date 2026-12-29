@@ -167,3 +167,45 @@ test("the mcp prefix never counts towards coverage (issue #29)", () => {
 	const { strong } = rankMatches(pool, "mcp ssh list");
 	assert.deepEqual(strong, [], "`mcp` + `list` must not pass for an ssh query");
 });
+
+// A Chinese query against English-only tools used to score 0 for every entry:
+// server names and descriptions are English, so the bigrams matched nothing.
+// The glossary supplies the equivalent, and the confidence threshold is still
+// that of the original query, so a Chinese query can only become findable — an
+// English query keeps exactly the behaviour it had.
+const DEX_POOL = [
+	{ name: "mcp__dexsql-android-dex__list_tables", description: "List tables in a dataset", parameters: {} },
+	{ name: "mcp__dexsql-android-dex__list_datasets", description: "List datasets", parameters: {} },
+	{ name: "mcp__dexsql-android-dex__get_table_schema", description: "Get the schema of a table", parameters: {} },
+];
+
+test("a Chinese verb finds the English tool it names", () => {
+	const { strong } = rankMatches(DEX_POOL, "列出表", { serverOf });
+	assert.equal(strong[0]?.name, "mcp__dexsql-android-dex__list_tables", "列出表 must reach list_tables");
+});
+
+test("a Chinese noun phrase reaches the matching tool rather than nothing", () => {
+	const { strong } = rankMatches(DEX_POOL, "列出数据集", { serverOf });
+	assert.equal(strong[0]?.name, "mcp__dexsql-android-dex__list_datasets");
+	const schema = rankMatches(DEX_POOL, "查表结构", { serverOf });
+	assert.ok(
+		schema.strong.some((tool) => tool.name === "mcp__dexsql-android-dex__get_table_schema"),
+		"查表结构 must reach get_table_schema, got " + schema.strong.map((tool) => tool.name).join(", "),
+	);
+});
+
+test("expansion never makes an English query stricter", () => {
+	const english = rankMatches(DEX_POOL, "list tables", { serverOf });
+	const ids = english.strong.map((tool) => tool.name);
+	assert.ok(ids.includes("mcp__dexsql-android-dex__list_tables"));
+	// An English query has no CJK tokens, so the expanded list is the original one.
+	assert.deepEqual(
+		rankMatches(DEX_POOL, "list tables", { serverOf }).tokens,
+		tokenizeQuery("list tables"),
+	);
+});
+
+test("an unrecognised Chinese phrase still refuses to guess", () => {
+	const { strong } = rankMatches(DEX_POOL, "翻跟头", { serverOf });
+	assert.deepEqual(strong, [], "no glossary hit means no confident hit");
+});

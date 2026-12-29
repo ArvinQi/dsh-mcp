@@ -59,6 +59,14 @@ test('the footer button flips between select-all and turn-all-off', () => {
 	assert.match(picker, /const allOn = total > 0 && active\.length === total/, 'the state is derived from the tag set');
 	assert.match(picker, /apply\(allOn \? \[\] : enabled\.map/, 'all-on turns everything off, otherwise it selects all');
 	assert.match(picker, /allOn \? face\.text\('clearAll'\) : face\.text\('selectAll'\)/, 'the label states the action');
-	assert.ok(locales.includes("scopeComposerClearAll: '全部关闭'"), 'zh copy');
-	assert.ok(locales.includes("scopeComposerSelectAll: '全部选中'"), 'zh copy for the other direction');
+  assert.ok(locales.includes("scopeComposerClearAll: '全部关闭'"), 'zh copy');
+  assert.ok(locales.includes("scopeComposerSelectAll: '全部选中'"), 'zh copy for the other direction');
+});
+
+test('the client reads the Remote namespace through the DSH 0.4 colon service key', () => {
+  const source = read('src/client/index.ts');
+  assert.match(source, /ctx\.get\('remote:mcpManager'\)/, 'source uses the colon key');
+  assert.doesNotMatch(source, /ctx\.get\(['"]remote\.mcpManager['"]\)/, 'no legacy dotted ctx.get key');
+  const bundle = read('lib/client.js');
+  assert.ok(bundle.includes('"remote:mcpManager"') || bundle.includes("'remote:mcpManager'"), 'built client bundle uses the colon key');
 });

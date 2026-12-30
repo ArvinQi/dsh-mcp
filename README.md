@@ -4,7 +4,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=zh)](https://dshfind.com/zh/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **支持版本**：`dsh 0.4.0-rc.1`（当前验证版本；同一份代码继续支持 `0.3.x` 与 `0.2.2-rc.3`，`package.json` → `engines.dsh` / `dsh.supported` 同步声明）。0.3/0.4 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义；0.4 通过 Agent 自己的 `agent.ctx` 安装限制、用公开的 `tools.getAll(agent)` 收集该 Agent 的 MCP 工具，不再依赖已私有的 `tools.names()`。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+> **支持版本**：`dsh 0.4.0-rc.2`（当前验证版本；版本范围仍从 `^0.4.0-rc.1` 起，同一份代码继续支持 `0.3.x` 与 `0.2.2-rc.3`，`package.json` → `engines.dsh` / `dsh.supported` 同步声明）。0.3/0.4 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义；0.4 通过 Agent 自己的 `agent.ctx` 安装限制、用公开的 `tools.getAll(agent)` 收集该 Agent 的 MCP 工具，不再依赖已私有的 `tools.names()`。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 
 ![设置页预览](static/snapshot.webp)
 
@@ -185,6 +185,8 @@ npm run build
 - CSS Modules 由 esbuild onLoad 插件处理：样式注入
   `<style data-plugin="dsh-mcp" data-file="…">`，默认导出命名空间化类名映射；
   读取样式时统一换行符，避免 Windows/Linux 构建产物漂移。
+- 构建固定以仓库根目录为 `absWorkingDir` 并启用 `preserveSymlinks`，所以从其他目录调用、使用实际拷贝的
+  `node_modules` 或 pnpm 符号链接布局，都会生成相同的模块路径注释与字节一致的 `lib/client.js`。
 
 ## 测试
 

@@ -9,19 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compatibility
 
-- **Supported DSH version**: **dsh `0.4.0-rc.1`** (current verified version) — `engines.dsh` / `dsh.supported` keep `0.3.x` and `0.2.2-rc.3` (0.3/0.4 through the per-Agent restriction, 0.2.x through the registration-time `when` gate); older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+- **Supported DSH version**: **dsh `0.4.0-rc.2`** (current verified version; the `engines.dsh` / `dsh.supported` range still starts at `^0.4.0-rc.1`, so it also covers rc.1, and keeps `0.3.x` and `0.2.2-rc.3`) — 0.3/0.4 through the per-Agent restriction, 0.2.x through the registration-time `when` gate; older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
 ## [Unreleased]
 
-- **Supported DSH version**: **dsh `0.4.0-rc.1`**
+- **Supported DSH version**: **dsh `0.4.0-rc.2`** (rc.2 had not been published at the time of the first submission, so the initial verification used rc.1; after rc.2 shipped, the module closure and desktop profile were re-verified)
 
 ### Compatibility
 
 - **DSH 0.4.0-rc.1 support**: `engines.dsh` and `dsh.supported` in `package.json` now include `^0.4.0-rc.1`, so the runtime compatibility gate accepts the current DSH; the existing `0.2.2-rc.3` / `0.3.x` ranges remain declared.
 - **Per-Agent tool view follows 0.4 scoping and public APIs**: DSH 0.4 requires `tools.restrict()` on the Agent's own context (calling it from a plugin-minted scope is rejected as a global restriction) and makes `tools.names()` private. `lib/agent-tool-view.js` now prefers `agent.ctx`, collects MCP names with the public `tools.getAll(agent)` (the legacy `names(agent).restrictable` is only a compatibility fallback) plus the manager snapshot, and retains names already seen for that Agent so a denied tool disappearing from the next read does not revoke the restriction.
 - **Client Remote service key migrated**: `ctx.get('remote.mcpManager')` in `src/client/index.ts` is now `ctx.get('remote:mcpManager')` (DSH 0.4 associated service keys use `:`), and `lib/client.js` is rebuilt.
-- **Build and test portability**: `esbuild` is now a dev dependency, so `npm install && npm run build` no longer needs a DSH source checkout; CSS input is normalized to LF so Windows builds do not embed CRLF into the bundle. DSH-backed test fixtures isolate their storage tables (`servers`, `global_env`, stats, …) and address the manager through the `dshMcpManager` service key, allowing the suite to run against the 0.4 module closure.
+- **Build and test portability**: `esbuild` is now a dev dependency, so `npm install && npm run build` no longer needs a DSH source checkout; CSS input is normalized to LF so Windows builds do not embed CRLF into the bundle. The build pins `absWorkingDir` to the repository root and enables `preserveSymlinks`, so real-copy and pnpm symlink layouts produce identical module-path comments and a byte-identical `lib/client.js`. DSH-backed test fixtures isolate their storage tables (`servers`, `global_env`, stats, …) and address the manager through the `dshMcpManager` service key, allowing the suite to run against the 0.4 module closure.
 
 ## [1.18.2] - 2026-12-22
 

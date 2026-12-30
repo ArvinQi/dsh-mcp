@@ -165,6 +165,10 @@ const footer = 'return module.exports; } });'
 await esbuild.build({
   entryPoints: [join(ROOT, 'src/client/index.ts')],
   outfile: join(ROOT, 'lib/client.js'),
+  // Keep the bundle's generated module comments stable regardless of the
+  // caller's cwd or whether node_modules links to a pnpm store elsewhere.
+  absWorkingDir: ROOT,
+  preserveSymlinks: true,
   bundle: true,
   format: 'cjs',
   platform: 'browser',
@@ -176,9 +180,8 @@ await esbuild.build({
   // external platform module), so no default React import is required.
   jsx: 'automatic',
   external: EXTERNALS,
-  // The plugin lives outside any node_modules tree of its own; the DSH
-  // profiles fallback directory is where zod (inlined into the bundle) and the
-  // external @deepseek-ai/* platform modules resolve from at build time.
+  // Package dependencies (zod is inlined) resolve from this checkout first.
+  // Keep the DSH profiles fallback for contributors without local installs.
   nodePaths: [join(homedir(), '.dsh/profiles/node_modules')],
   plugins: [cssModuleLoader()],
   define: {

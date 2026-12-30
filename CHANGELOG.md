@@ -9,19 +9,19 @@
 
 ## 兼容性
 
-- **支持版本**：**dsh `0.4.0-rc.1`**（当前验证版本）—— `engines.dsh` / `dsh.supported` 继续保留 `0.3.x` 与 `0.2.2-rc.3`（0.3/0.4 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门）；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+- **支持版本**：**dsh `0.4.0-rc.2`**（当前验证版本；`engines.dsh` / `dsh.supported` 的范围仍从 `^0.4.0-rc.1` 起，也覆盖 rc.1，并继续保留 `0.3.x` 与 `0.2.2-rc.3`）—— 0.3/0.4 走 per-Agent 工具限制，0.2.x 走注册期 `when` 闸门；历史版本条目各自声明当时验证的版本。DSH 与插件版本不匹配时，设置页会给出排查诊断（核对 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 - **发版约定**：每个版本条目都要声明 `- **支持版本**：dsh <版本>`，并在 GitHub Release notes 中同步。Release 正文用**中文**（与本文档一致），标题层级与条目一致。
 
 ## [Unreleased]
 
-- **支持版本**：**dsh `0.4.0-rc.1`**
+- **支持版本**：**dsh `0.4.0-rc.2`**（首次提交时 rc.2 尚未发布，初版在 rc.1 验证；rc.2 发布后已针对其模块闭包与桌面版复测）
 
 ### 适配
 
 - **DSH 0.4.0-rc.1 兼容**：`package.json` 的 `engines.dsh` 与 `dsh.supported` 加入 `^0.4.0-rc.1`，运行时版本闸门不再拒绝当前 DSH；原有的 `0.2.2-rc.3` / `0.3.x` 范围继续保留。
 - **per-Agent 工具视图适配 0.4 的作用域与公开 API**：DSH 0.4 要求 `tools.restrict()` 在 Agent 自己的 context 上调用（从插件另建的 scope 调用会被判为全局限制），并将 `tools.names()` 收为私有。`lib/agent-tool-view.js` 现在优先使用 `agent.ctx`，用公开的 `tools.getAll(agent)`（旧版可用的 `names(agent).restrictable` 仅作兼容兜底）与管理器快照收集 MCP 名字，并保留该 Agent 已见过的名字，避免拒绝掩码把工具隐藏后下一轮又误撤销限制。
 - **客户端 Remote 服务键迁移**：`src/client/index.ts` 的 `ctx.get('remote.mcpManager')` 改为 `ctx.get('remote:mcpManager')`（DSH 0.4 的关联服务键使用 `:`），并重建 `lib/client.js`。
-- **构建与测试适配**：`esbuild` 改为 `devDependencies`，`npm install && npm run build` 不再依赖 DSH 源码 checkout；CSS 读取统一换行符，避免 Windows 构建把 CRLF 带进 bundle。依赖 DSH 的测试桩按存储表名隔离 `servers` / `global_env` / 统计等表，并通过 `dshMcpManager` 服务键访问管理器，在 0.4 模块闭包下运行。
+- **构建与测试适配**：`esbuild` 改为 `devDependencies`，`npm install && npm run build` 不再依赖 DSH 源码 checkout；CSS 读取统一换行符，避免 Windows 构建把 CRLF 带进 bundle。构建固定 `absWorkingDir` 为仓库根目录并启用 `preserveSymlinks`，使实际拷贝与 pnpm 符号链接布局生成一致的模块路径注释和字节一致的 `lib/client.js`。依赖 DSH 的测试桩按存储表名隔离 `servers` / `global_env` / 统计等表，并通过 `dshMcpManager` 服务键访问管理器，在 0.4 模块闭包下运行。
 
 ## [1.18.2] - 2026-12-22
 

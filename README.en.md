@@ -2,7 +2,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=en)](https://dshfind.com/en/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **Supported DSH version**: `dsh 0.4.0-rc.1` (current verified version; the same build keeps supporting `0.3.x` and `0.2.2-rc.3`, declared in `package.json` → `engines.dsh` / `dsh.supported`). DSH 0.3/0.4 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`); 0.4 installs it through the Agent's own `agent.ctx` and collects that Agent's MCP tools with the public `tools.getAll(agent)`, instead of the now-private `tools.names()`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
+> **Supported DSH version**: `dsh 0.4.0-rc.2` (current verified version; the declared range still starts at `^0.4.0-rc.1`, and the same build keeps supporting `0.3.x` and `0.2.2-rc.3`, as declared in `package.json` → `engines.dsh` / `dsh.supported`). DSH 0.3/0.4 reproduces the 0.2.x registration-time `when` semantics with a per-Agent tool restriction (`tools.restrict`); 0.4 installs it through the Agent's own `agent.ctx` and collects that Agent's MCP tools with the public `tools.getAll(agent)`, instead of the now-private `tools.names()`. When the DSH and plugin versions do not match, the Settings page shows a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 
 ![Settings preview](static/snapshot.en.webp)
 
@@ -170,6 +170,9 @@ npm run build
 - CSS Modules are handled by an esbuild onLoad plugin: styles are injected into a
   `<style data-plugin="dsh-mcp" data-file="…">` tag, and the module default-exports a namespaced class-name map.
   Stylesheet line endings are normalized so Windows and Linux builds do not drift.
+- The build pins `absWorkingDir` to the repository root and enables `preserveSymlinks`, so invoking it from another
+  directory, using a real copied `node_modules`, or using a pnpm symlink layout produces the same module-path comments
+  and a byte-identical `lib/client.js`.
 
 ## Test
 

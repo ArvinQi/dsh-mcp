@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CONTRIBUTION = readFileSync(join(ROOT, "src/client/remote-contribution.js"), "utf8");
+const CONTRIBUTION = readFileSync(join(ROOT, "src/client/remote-contribution.js"), "utf8").replace(/\r\n?/g, "\n");
 /** The same source with block comments removed: comments may quote the old id. */
 const CODE = CONTRIBUTION.replace(/\/\*[\s\S]*?\*\//g, "");
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));

@@ -18,6 +18,7 @@ import test from "node:test";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const source = readFileSync(join(ROOT, "lib/client.js"), "utf8");
 const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+const buildScript = readFileSync(join(ROOT, "scripts/build.mjs"), "utf8");
 
 /** Platform modules the shell injects; every other import must be inlined. */
 const PLATFORM = {
@@ -89,4 +90,19 @@ test("the built bundle carries the OAuth button, its 5s polling, and the new rem
 	}
 	// esbuild folds the 5000ms interval constant into its numeric form.
 	assert.ok(/5e3|5000/.test(source), "the authorization poll interval is inlined");
+});
+
+test("module path comments stay independent of the checkout and package-manager layout", () => {
+	assert.match(buildScript, /absWorkingDir: ROOT/, "the build must not vary with the caller's cwd");
+	assert.match(buildScript, /preserveSymlinks: true/, "pnpm and junction layouts must keep the logical node_modules path");
+	const pathComments = [...source.matchAll(/^\/\/ (\S+\.(?:[cm]?[jt]sx?))$/gm)].map((match) => match[1]);
+	assert.ok(pathComments.length > 0, "the bundle should retain esbuild's module path comments");
+	assert.ok(pathComments.some((path) => path.startsWith("node_modules/zod/")), "bundled zod paths must stay logical");
+	const leaked = pathComments.filter((path) => (
+		path.includes(".pnpm")
+		|| path.startsWith("..")
+		|| path.startsWith("/")
+		|| /^[A-Za-z]:/.test(path)
+	));
+	assert.deepEqual(leaked, [], "the bundle must not record a physical checkout or pnpm store path");
 });

@@ -263,7 +263,7 @@ export async function apply(ctx: Context): Promise<void> {
   // `remote.mcpManager` would deadlock this plugin's own activation. Read the
   // provided service through the global service store instead of the ctx
   // property proxy, which would demand an inject declaration.
-  const manager = ctx.get('remote.mcpManager') as McpManagerRemote | undefined
+  const manager = ctx.get('remote:mcpManager') as McpManagerRemote | undefined
   if (manager === undefined) {
     throw new Error('dsh-mcp: remote.mcpManager namespace is not mounted after $mount')
   }

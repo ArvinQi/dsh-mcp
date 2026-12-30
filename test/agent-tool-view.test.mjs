@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installAgentToolView } from "../lib/agent-tool-view.js";
+import { installAgentToolView, supportsAgentRestriction } from "../lib/agent-tool-view.js";
 
 /**
  * Minimal stand-in for the DSH 0.3.0 seams this module uses: `ctx.on` keeps the
@@ -219,4 +219,115 @@ test("a refresh with nothing changed leaves the registry alone", () => {
 	for (let i = 0; i < 5; i += 1) listeners.get("session/event")({}, { type: "assistant/message" });
 
 	assert.equal(events.length, 1, "one install, no churn");
+});
+
+test("DSH 0.4: getAll() replaces the now-private tools.names() when building the deny list", () => {
+	const listeners = new Map();
+	const denials = [];
+	const scopes = [];
+	const tools = {
+		getAll: (scope) => {
+			scopes.push(scope);
+			return [
+				{ name: "read" },
+				{ name: "mcp_tool_search" },
+				{ name: "mcp__srv__allowed" },
+				{ name: "mcp__srv__denied" },
+			];
+		},
+		restrict(filter) {
+			denials.push(filter.deny);
+			return () => {};
+		},
+	};
+	const ctx = {
+		tools,
+		logger: { warn() {}, info() {}, error() {} },
+		on(event, handler) { listeners.set(event, handler); return () => listeners.delete(event); },
+		effect() {},
+	};
+	assert.equal(supportsAgentRestriction(ctx), true, "the public restrict seam is enough on 0.4");
+	installAgentToolView(ctx, {
+		admits: (name) => name === "mcp__srv__allowed",
+		createScope: () => ({ ctx: { tools }, dispose() {} }),
+	});
+
+	listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+	assert.deepEqual(denials, [["mcp__srv__denied"]], "only the rejected MCP tool is denied");
+	assert.deepEqual(scopes, [agent], "getAll must read the Agent's scope, not the unscoped tool list");
+});
+
+test("DSH 0.4: a denied MCP tool stays known when getAll(agent) hides it after the restriction", () => {
+	const listeners = new Map();
+	const denials = [];
+	let restricted = false;
+	const scopes = [];
+	const tools = {
+		// This mirrors a scoped getAll(): a tool hidden by the restriction no
+		// longer appears there. The manager snapshot also omits this dynamically
+		// added Agent tool, so the view must retain names it already observed.
+		getAll: (scope) => {
+			scopes.push(scope);
+			return restricted
+				? [{ name: "mcp__srv__allowed" }]
+				: [{ name: "mcp__srv__allowed" }, { name: "mcp__srv__dyn" }, { name: "mcp__srv__denied" }];
+		},
+		restrict(filter) {
+			denials.push(filter.deny);
+			restricted = true;
+			return () => { restricted = false; };
+		},
+	};
+	const ctx = {
+		tools,
+		logger: { warn() {}, info() {}, error() {} },
+		on(event, handler) { listeners.set(event, handler); return () => listeners.delete(event); },
+		effect() {},
+	};
+	installAgentToolView(ctx, {
+		admits: (name) => name === "mcp__srv__allowed",
+		mcpToolNames: () => ["mcp__srv__allowed"],
+		createScope: () => ({ ctx: { tools }, dispose() {} }),
+	});
+
+	listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+	listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+	assert.deepEqual(denials, [["mcp__srv__denied", "mcp__srv__dyn"]], "dynamic MCP tools are denied and retained without churn");
+	assert.deepEqual(scopes, [agent, agent], "every reconciliation reads the Agent's scope");
+});
+
+test("DSH 0.4: agent.ctx is preferred over minting a separate scope", () => {
+	const listeners = new Map();
+	const denials = [];
+	const agentTools = {
+		getAll: (scope) => {
+			assert.equal(scope, agent, "the Agent's own context still reads that Agent's scope");
+			return [{ name: "read" }, { name: "mcp__srv__allowed" }, { name: "mcp__srv__denied" }];
+		},
+		restrict(filter) {
+			denials.push(filter.deny);
+			return () => {};
+		},
+	};
+	const agent = { id: "agent-ctx", ctx: { tools: agentTools } };
+	let mintedScopes = 0;
+	const ctx = {
+		tools: { restrict() { return () => {}; } },
+		logger: { warn() {}, info() {}, error() {} },
+		on(event, handler) { listeners.set(event, handler); return () => listeners.delete(event); },
+		effect() {},
+	};
+	const view = installAgentToolView(ctx, {
+		admits: (name) => name === "mcp__srv__allowed",
+		createScope: () => {
+			mintedScopes += 1;
+			return { ctx: { tools: agentTools }, dispose() {} };
+		},
+	});
+
+	listeners.get("agent/pre-step")({ agent }, () => ({ kind: "enter" }));
+	assert.equal(mintedScopes, 0, "the Agent's existing scoped context is used directly");
+	assert.deepEqual(denials, [["mcp__srv__denied"]]);
+	assert.deepEqual(view.stats(), { agents: 1, allowed: 1, ready: true });
+	view.dispose();
 });

@@ -22,10 +22,10 @@
  * `test/client-style-scope.test.mjs` enforces the invariant on the sources and
  * on this build's output.
  *
- * esbuild is resolved from the DSH source checkout (the only place it is
- * installed); the plugin package itself has zero runtime dependencies.
- * Set DSH_SOURCE to the DSH checkout root when it is not one of the known
- * defaults below.
+ * esbuild is a development dependency of this package, so a normal
+ * `npm install` followed by `npm run build` needs no DSH source checkout.
+ * A DSH checkout remains a fallback for existing contributor setups; set
+ * DSH_SOURCE to its root when it is not at a known default.
  */
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -35,19 +35,17 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** DSH source checkout root; override with $DSH_SOURCE when not a default. */
+/** Optional DSH source checkout root; override with $DSH_SOURCE when not a default. */
 function resolveCheckout() {
-  if (process.env.DSH_SOURCE && existsSync(process.env.DSH_SOURCE)) return process.env.DSH_SOURCE
-  const defaults = [
-    join(homedir(), '.dsh/source/current'),
-  ]
-  for (const candidate of defaults) {
-    if (existsSync(candidate)) return candidate
-  }
-  throw new Error('esbuild not found: set DSH_SOURCE to the DSH checkout root')
+	if (process.env.DSH_SOURCE && existsSync(process.env.DSH_SOURCE)) return process.env.DSH_SOURCE
+	const defaults = [
+		join(homedir(), '.dsh/source/current'),
+	]
+	for (const candidate of defaults) {
+		if (existsSync(candidate)) return candidate
+	}
+	return undefined
 }
-
-const CHECKOUT = resolveCheckout()
 
 /** Loader entry name — must equal the patch row `name` EXACTLY. */
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
@@ -77,11 +75,22 @@ function resolveEsbuild(checkout) {
   }
   const hoisted = join(checkout, 'node_modules/esbuild/package.json')
   if (existsSync(hoisted)) return hoisted
-  throw new Error(`esbuild not found under ${checkout} (set DSH_SOURCE to the DSH checkout root)`)
+	throw new Error(`esbuild not found under ${checkout} (set DSH_SOURCE to the DSH checkout root)`)
 }
 
-const require = createRequire(resolveEsbuild(CHECKOUT))
-const esbuild = require('esbuild')
+/** Load esbuild from this package's dev dependencies, falling back to a DSH checkout. */
+function loadEsbuild() {
+	const localRequire = createRequire(import.meta.url)
+	try {
+		return localRequire('esbuild')
+	} catch {
+		const checkout = resolveCheckout()
+		if (checkout !== undefined) return createRequire(resolveEsbuild(checkout))('esbuild')
+		throw new Error('esbuild not found: run `npm install` (or set DSH_SOURCE to a DSH checkout root)')
+	}
+}
+
+const esbuild = loadEsbuild()
 
 /**
  * Per-module class map + the stylesheet text, as a JS module.
@@ -102,7 +111,9 @@ function cssModuleLoader() {
     name: 'dsh-mcp-css-modules',
     setup(build) {
       build.onLoad({ filter: /\.module\.css$/ }, (args) => {
-        const css = readFileSync(args.path, 'utf8')
+        // Preserve one bundle regardless of the checkout's line-ending policy:
+        // Windows CRLF would otherwise be embedded verbatim in the injected CSS.
+        const css = readFileSync(args.path, 'utf8').replace(/\r\n?/g, '\n')
         const selectorText = css.replace(/\/\*[\s\S]*?\*\//g, '')
         const classes = [...new Set(
           [...selectorText.matchAll(/\.([A-Za-z_][A-Za-z0-9_-]*)/g)].map((match) => match[1]),
@@ -154,6 +165,10 @@ const footer = 'return module.exports; } });'
 await esbuild.build({
   entryPoints: [join(ROOT, 'src/client/index.ts')],
   outfile: join(ROOT, 'lib/client.js'),
+  // Keep the bundle's generated module comments stable regardless of the
+  // caller's cwd or whether node_modules links to a pnpm store elsewhere.
+  absWorkingDir: ROOT,
+  preserveSymlinks: true,
   bundle: true,
   format: 'cjs',
   platform: 'browser',
@@ -165,9 +180,8 @@ await esbuild.build({
   // external platform module), so no default React import is required.
   jsx: 'automatic',
   external: EXTERNALS,
-  // The plugin lives outside any node_modules tree of its own; the DSH
-  // profiles fallback directory is where zod (inlined into the bundle) and the
-  // external @deepseek-ai/* platform modules resolve from at build time.
+  // Package dependencies (zod is inlined) resolve from this checkout first.
+  // Keep the DSH profiles fallback for contributors without local installs.
   nodePaths: [join(homedir(), '.dsh/profiles/node_modules')],
   plugins: [cssModuleLoader()],
   define: {

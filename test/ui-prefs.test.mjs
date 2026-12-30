@@ -20,10 +20,11 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const HOST = readFileSync(join(ROOT, "lib/index.js"), "utf8");
-const CLIENT = readFileSync(join(ROOT, "src/client/remote-contribution.js"), "utf8");
-const CLIENT_ENTRY = readFileSync(join(ROOT, "src/client/index.ts"), "utf8");
-const LOCALES = readFileSync(join(ROOT, "src/client/locales.ts"), "utf8");
+const read = (relative) => readFileSync(join(ROOT, relative), "utf8").replace(/\r\n?/g, "\n");
+const HOST = read("lib/index.js");
+const CLIENT = read("src/client/remote-contribution.js");
+const CLIENT_ENTRY = read("src/client/index.ts");
+const LOCALES = read("src/client/locales.ts");
 
 /** Methods the host registers as Remote endpoints. */
 function hostRemoteMethods() {
@@ -102,7 +103,7 @@ test("every host copy key the feature uses exists in both dictionaries", () => {
 	}
 	// Host copy lives in lib/host-locales.js (zh is the source, en mirrors it);
 	// the page's own copy lives in src/client/locales.ts.
-	const HOST_LOCALES = readFileSync(join(ROOT, "lib/host-locales.js"), "utf8");
+	const HOST_LOCALES = read("lib/host-locales.js");
 	for (const key of ["toolSearchServer", "toolSearchList", "searchList", "searchAliasHint", "commandDesc", "commandStatus", "commandPinned"]) {
 		const occurrences = HOST_LOCALES.match(new RegExp(`^\\s*${key}:`, "gm")) ?? [];
 		assert.equal(occurrences.length, 2, `host-locales.js must carry ${key} in zh and en`);
@@ -116,7 +117,7 @@ test("every host copy key the feature uses exists in both dictionaries", () => {
 test("tools live inside the server list: pin control, alias editor, duplicate hint", () => {
 	// The catalog is not a second list any more: search/filter narrows the
 	// server list itself and each card owns its tools.
-	const section = readFileSync(join(ROOT, "src/client/McpSettingsSection.tsx"), "utf8");
+	const section = read("src/client/McpSettingsSection.tsx");
 	assert.ok(!section.includes("ToolDirectory"), "no separate catalog module is rendered");
 	assert.match(section, /findDuplicates/, "duplicate tool sets are detected on the cards");
 	assert.match(section, /const serverTools = /, "each card lists its own tools");
@@ -148,8 +149,8 @@ test("every literal t('key') used by the page exists in the dictionaries", () =>
 	// A key that loses its dictionary entry silently renders as the raw key,
 	// which no type check catches (the client bundle is built without tsc).
 	const section = [
-		readFileSync(join(ROOT, "src/client/McpSettingsSection.tsx"), "utf8"),
-		readFileSync(join(ROOT, "src/client/ServerForm.tsx"), "utf8"),
+		read("src/client/McpSettingsSection.tsx"),
+		read("src/client/ServerForm.tsx"),
 	].join("\n");
 	const keys = [...section.matchAll(/\bt\('([A-Za-z0-9_]+)'\)/g)].map((match) => match[1]);
 	// Each dictionary is checked on its own: a key present only in `en` renders
@@ -188,8 +189,8 @@ test("the prefs write unwraps the transport carrier before touching pins", () =>
 });
 
 test("the editor replaces the server row instead of stacking under it", () => {
-	const section = readFileSync(join(ROOT, "src/client/McpSettingsSection.tsx"), "utf8");
-	const form = readFileSync(join(ROOT, "src/client/ServerForm.tsx"), "utf8");
+	const section = read("src/client/McpSettingsSection.tsx");
+	const form = read("src/client/ServerForm.tsx");
 	// Returning the card AND the form made the page show the old row above the
 	// editor, which read as a second server.
 	assert.match(section, /if \(state\.draft !== null && state\.draft\.id === server\.id\) \{\n\s*return \[<li/, "the form takes the card's slot");

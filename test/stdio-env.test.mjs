@@ -91,10 +91,16 @@ async function boot(options) {
 	const registered = [];
 	const serverTable = tableFor(records);
 	const envTable = tableFor(envRecords);
+	const auxTables = new Map();
 	const root = new Context();
 	root.provide("storageDomain", {
 		open: async () => ({
-			table: (name) => name === "global_env" ? envTable : serverTable,
+			table: (name) => {
+				if (name === "servers") return serverTable;
+				if (name === "global_env") return envTable;
+				if (!auxTables.has(name)) auxTables.set(name, tableFor(new Map()));
+				return auxTables.get(name);
+			},
 			close: async () => {}
 		})
 	});
@@ -112,7 +118,7 @@ async function boot(options) {
 	root.provide("dshHomePath", () => home);
 	root.baseUrl = pathToFileURL(join(profileDir, "cordis.yml")).href;
 	await root.plugin(McpManagerService, { probeTimeoutMs: 5e3, allowBrowserOnMount: false });
-	const service = root.get("mcpManager");
+	const service = root.get("dshMcpManager");
 	await service.list();
 	return {
 		service,

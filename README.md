@@ -4,7 +4,7 @@
 
 [![dshfind](https://dshfind.com/api/badge/ArvinQi/dsh-mcp?lang=zh)](https://dshfind.com/zh/plugins/ArvinQi/dsh-mcp?ref=badge)
 
-> **支持版本**：`dsh 0.3.0-rc.1` / `0.2.2-rc.3` —— 1.18.0 起两条线同时支持：0.3.0 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义，最新版本在 `0.3.0-rc.1` 上开发与验证，`package.json` → `dsh.supported` 同步声明。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
+> **支持版本**：`dsh 0.4.0-rc.2`（当前验证版本；版本范围仍从 `^0.4.0-rc.1` 起，同一份代码继续支持 `0.3.x` 与 `0.2.2-rc.3`，`package.json` → `engines.dsh` / `dsh.supported` 同步声明）。0.3/0.4 用 per-Agent 工具限制（`tools.restrict`）复刻 0.2.x 注册期 `when` 的语义；0.4 通过 Agent 自己的 `agent.ctx` 安装限制、用公开的 `tools.getAll(agent)` 收集该 Agent 的 MCP 工具，不再依赖已私有的 `tools.names()`。DSH 与插件两侧版本不匹配时，设置页会给出排查诊断（检查 bundle 是否已选中 → 重启 `dsh web` → 硬刷新 → 同步升级）。
 
 ![设置页预览](static/snapshot.webp)
 
@@ -37,7 +37,7 @@
 - **健康巡检 + 左栏角标（1.17.0）**：60s 巡检自动重挂失败服务器（每台 ≥120s 间隔，等授权的不重挂）；左栏图标显示圆点（红=掉线、琥珀=需授权），面板打开时暂停
 - **令牌到期倒计时（1.17.0）**：识别 header/env 里的 JWT `exp` 显示「令牌还剩 43m」（<10 分钟转琥珀、过期转红）；OAuth 显示「上次续期 12:03」，不透明 token 显示「令牌无到期信息」
 - **toolset 预设（1.17.0）**：把一组服务器存成预设（写代码 / 写文档 …），点 chip 一键切换**全局**启用集合；当前模式高亮，可保存当前集合为预设、删除预设
-- **零 npm 依赖**：直接对接 DeepSeek Harness 内部能力，安装即用
+- **精简依赖**：仅 `@modelcontextprotocol/client` 与 `zod` 两个运行时 npm 依赖；DSH 宿主模块由当前安装提供
 - **OAuth 认证支持**：`streamable-http` 服务器若走 MCP OAuth（授权码 + PKCE），服务器卡片点「OAuth 授权」按钮，**由宿主打开系统浏览器**完成授权，本页每 5 秒轮询授权状态；token 与 client 信息持久化在凭据文档；access token 过期后由 SDK 用存储的 refresh token **静默续期**（不会打断使用、也不会再弹浏览器），只有 refresh token 也被吊销/过期时才需要重新授权。**授权完成前只显示「授权中」，授权失败会写明原因**。**支持 issuer 带路径的授权服务器**（如 Appwrite 的 `/v1/oauth2/console`、Keycloak 的 `/realms/<realm>`）：元数据发现与换 token 都使用 issuer 的完整路径，不会退化成站点根路径（否则 `.well-known` 会 404、授权成功但 token 落不了库）
 - **HTTPS 默认按系统证书校验**：内网/公司 CA（只装在系统钥匙串里的根证书）无需再给 `dsh web` 加 `NODE_OPTIONS=--use-system-ca`，插件启动时把系统信任库并入 Node 默认根证书库
 - **三种安装方式**：npm / GitHub git 源 / 本地 link；中英文界面与文档
@@ -153,7 +153,7 @@ DSH 原生支持在组合里直接声明 MCP 服务器：**一行一台**，`nam
 
 ```
 dsh-mcp/
-├── package.json          name=dsh-mcp；dsh.bundle（自动注册）与 dsh.client 声明；零 npm dependencies
+├── package.json          name=dsh-mcp；dsh.bundle（自动注册）与 dsh.client 声明
 ├── cordis.patch.yml      bundle patch：安装后自动 insert 插件行（id/name = dsh-mcp）
 ├── lib/
 │   ├── index.js          host 半部（McpManagerService，源自 mcp-manager 构建产物）
@@ -168,22 +168,25 @@ dsh-mcp/
 │   ├── transport.js      vendored 传输工厂（源自 mcp-client/src/transport.ts）
 │   └── client.js         浏览器半部（esbuild 打包，ModuleLoader wire format）
 ├── src/client/           浏览器半部源码（TSX + CSS Modules + 本地 types + remote-contribution）
-└── scripts/build.mjs     构建脚本（esbuild 取自 DSH checkout，见下）
+└── scripts/build.mjs     构建脚本（esbuild 为开发依赖，见下）
 ```
 
 ## 构建
 
 ```sh
-node scripts/build.mjs
+npm install
+npm run build
 ```
 
-- esbuild 从 DSH 源码 checkout 解析：`$DSH_SOURCE` 未设置时尝试
-  `~/.dsh/source/current`。
-- 运行时依赖（`@deepseek-ai/*`、`zod`、`@modelcontextprotocol/sdk`）不装 npm 包，
-  从 `$DSH_HOME/profiles/node_modules`（DSH profiles 模块 fallback，`$DSH_HOME` 默认 `~/.dsh`）解析；构建时经
-  `nodePaths` 指向同一目录。
+- `npm install` 会安装运行时依赖与 `devDependencies.esbuild`；无需 DSH 源码 checkout。
+  旧环境仍可用 `DSH_SOURCE` 指向含 esbuild 的 checkout 作为后备。
+- `@deepseek-ai/*` 宿主模块由 DSH 安装提供，`zod` / `@modelcontextprotocol/client` 由本包依赖提供；
+  客户端构建只保留 DSH 平台模块为 external，其余打包进 `lib/client.js`。
 - CSS Modules 由 esbuild onLoad 插件处理：样式注入
-  `<style data-plugin="dsh-mcp" data-file="…">`，默认导出 identity 类名映射。
+  `<style data-plugin="dsh-mcp" data-file="…">`，默认导出命名空间化类名映射；
+  读取样式时统一换行符，避免 Windows/Linux 构建产物漂移。
+- 构建固定以仓库根目录为 `absWorkingDir` 并启用 `preserveSymlinks`，所以从其他目录调用、使用实际拷贝的
+  `node_modules` 或 pnpm 符号链接布局，都会生成相同的模块路径注释与字节一致的 `lib/client.js`。
 
 ## 测试
 

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Supported DSH version**: **dsh `0.4.0-rc.2`** (current verified version; the `engines.dsh` / `dsh.supported` range still starts at `^0.4.0-rc.1`, so it also covers rc.1, and keeps `0.3.x` and `0.2.2-rc.3`) — 0.3/0.4 through the per-Agent restriction, 0.2.x through the registration-time `when` gate; older entries state the version verified at their time. When the DSH and plugin versions do not match, the Settings page reports a diagnosis (check whether the bundle is selected → restart `dsh web` → hard-refresh → upgrade both sides).
 - **Release convention**: every version entry states `- **Supported DSH version**: dsh <version>`, mirrored in the GitHub Release notes. The release body is written in **Chinese** (matching [CHANGELOG.md](CHANGELOG.md)), with heading levels mirroring the entry.
 
-## [Unreleased]
+## [1.19.0] - 2026-12-30
 
 - **Supported DSH version**: **dsh `0.4.0-rc.2`** (rc.2 had not been published at the time of the first submission, so the initial verification used rc.1; after rc.2 shipped, the module closure and desktop profile were re-verified)
 

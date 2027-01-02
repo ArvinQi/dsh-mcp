@@ -59,5 +59,19 @@
   },
   "engines": {
     "dsh": "^0.2.2-rc.3 || ^0.3.0-rc.1 || ^0.4.0-rc.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/cordis-plugin-include": "^1.0.0",
+    "@deepseek-ai/dsh-attachment": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-credentials": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-scope": "^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-storage-domain": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-subprocess": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-timeout": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.2.2-rc.3 || ^0.3.0-0 || ^0.4.0-alpha.1",
+    "@deepseek-ai/schemastery": ">=3.18.4 <4",
+    "js-yaml": "^4.0.0"
   }
 }

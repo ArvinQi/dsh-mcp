@@ -254,3 +254,35 @@ test("resolvePatchLayers falls back to the machine-wide home layer", () => {
 	assert.equal(basename(layers[0].path), "cordis.patch.yml");
 	assert.ok(resolveHarnessHome(bare).length > 0);
 });
+
+test("DSH 0.4 native @deepseek-ai/dsh-mcp-manager/server rows are read and respect disabled patches", () => {
+	const patch = `- insert:
+    - id: mcp-server-cloudflare
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: cloudflare
+        transport: streamable-http
+        url: https://mcp.cloudflare.com/mcp
+        headers: {}
+- id: mcp-server-cloudflare
+  disabled: true
+`;
+	const fixture = fixtureHome(patch);
+	try {
+		const rows = parseDeclaredRows(patch);
+		assert.equal(rows.length, 1);
+		assert.ok(MCP_CLIENT_ROW_NAMES.has("@deepseek-ai/dsh-mcp-manager/server"));
+		const read = readDeclaredServers(fixture.ctx);
+		assert.deepEqual(read.warnings, []);
+		assert.equal(read.servers.length, 1);
+		const server = read.servers[0];
+		assert.equal(server.serverName, "cloudflare");
+		assert.equal(server.transport, "streamable-http");
+		assert.equal(server.url, "https://mcp.cloudflare.com/mcp");
+		assert.equal(server.enabled, false, "id-targeted disabled patch disables the native server row");
+		assert.equal(server.rowId, "mcp-server-cloudflare");
+		assert.equal(toMirrorRecord(server).declaredRowId, "mcp-server-cloudflare");
+	} finally {
+		fixture.cleanup();
+	}
+});
